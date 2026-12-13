@@ -108,14 +108,14 @@ export default function SignupPage() {
   // Show loading while checking auth state
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: '#121212' }}>
-        <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#1ed760' }} />
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#08090a' }}>
+        <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#6e79e8' }} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 lg:overflow-hidden" style={{ background: '#121212' }}>
+    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 lg:overflow-hidden" style={{ background: '#08090a' }}>
       {/* Left Column - Form */}
       <div className="flex flex-col justify-center px-4 sm:px-8 md:px-12 lg:px-10 xl:px-16 py-4 sm:py-6 h-full max-h-screen overflow-y-auto relative">
         <div className="w-full max-w-[420px] mx-auto space-y-3.5 my-auto">
@@ -136,7 +136,7 @@ export default function SignupPage() {
             <h1 className="text-2xl sm:text-3xl font-bold text-white pt-1">
               Create an account
             </h1>
-            <p className="text-xs sm:text-sm" style={{ color: '#b3b3b3' }}>
+            <p className="text-xs sm:text-sm" style={{ color: '#939ea9' }}>
               Start managing invoices like a pro.
             </p>
           </div>
@@ -146,8 +146,8 @@ export default function SignupPage() {
               href="/api/auth/google?redirect=/dashboard"
               className="w-full h-10 sm:h-11 flex items-center justify-center gap-2.5 px-4 font-bold text-xs sm:text-sm text-white transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
               style={{
-                background: '#1f1f1f',
-                border: '1px solid #4d4d4d',
+                background: '#1f2024',
+                border: '1px solid #3b424a',
                 borderRadius: '9999px',
               }}
             >
@@ -159,7 +159,7 @@ export default function SignupPage() {
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-[#333333]" />
               </div>
-              <div className="relative px-3 text-[10px] sm:text-xs uppercase tracking-widest font-semibold text-[#888888]" style={{ background: '#121212' }}>
+              <div className="relative px-3 text-[10px] sm:text-xs uppercase tracking-widest font-semibold text-[#888888]" style={{ background: '#08090a' }}>
                 or sign up with email
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function SignupPage() {
             <form onSubmit={handleSignup} className="space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <Label htmlFor="name" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Name</Label>
+                  <Label htmlFor="name" className="text-xs font-bold" style={{ color: '#939ea9' }}>Name</Label>
                   <Input
                     id="name"
                     name="name"
@@ -177,11 +177,11 @@ export default function SignupPage() {
                     onChange={handleInputChange}
                     required
                     className="h-9 sm:h-10 text-xs sm:text-sm text-white"
-                    style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="company" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Company</Label>
+                  <Label htmlFor="company" className="text-xs font-bold" style={{ color: '#939ea9' }}>Company</Label>
                   <Input
                     id="company"
                     name="company"
@@ -190,13 +190,13 @@ export default function SignupPage() {
                     value={formData.company}
                     onChange={handleInputChange}
                     className="h-9 sm:h-10 text-xs sm:text-sm text-white"
-                    style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="email" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Email</Label>
+                <Label htmlFor="email" className="text-xs font-bold" style={{ color: '#939ea9' }}>Email</Label>
                 <Input
                   id="email"
                   name="email"
@@ -206,13 +206,13 @@ export default function SignupPage() {
                   onChange={handleInputChange}
                   required
                   className="h-9 sm:h-10 text-xs sm:text-sm text-white"
-                  style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                  style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <Label htmlFor="password" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Password</Label>
+                  <Label htmlFor="password" className="text-xs font-bold" style={{ color: '#939ea9' }}>Password</Label>
                   <div className="relative">
                     <Input
                       id="password"
@@ -224,13 +224,13 @@ export default function SignupPage() {
                       required
                       minLength={6}
                       className="h-9 sm:h-10 pr-9 text-xs sm:text-sm text-white"
-                      style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                     <button
                       type="button"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2"
                       onClick={() => setShowPassword(!showPassword)}
-                      style={{ color: '#b3b3b3' }}
+                      style={{ color: '#939ea9' }}
                     >
                       {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
@@ -238,7 +238,7 @@ export default function SignupPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="confirmPassword" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Confirm</Label>
+                  <Label htmlFor="confirmPassword" className="text-xs font-bold" style={{ color: '#939ea9' }}>Confirm</Label>
                   <div className="relative">
                     <Input
                       id="confirmPassword"
@@ -249,13 +249,13 @@ export default function SignupPage() {
                       onChange={handleInputChange}
                       required
                       className="h-9 sm:h-10 pr-9 text-xs sm:text-sm text-white"
-                      style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                     <button
                       type="button"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      style={{ color: '#b3b3b3' }}
+                      style={{ color: '#939ea9' }}
                     >
                       {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
@@ -264,17 +264,16 @@ export default function SignupPage() {
               </div>
 
               {/* Info notice */}
-              <div className="py-2 px-3 rounded-lg flex items-center gap-2" style={{ background: 'rgba(30,215,96,0.08)', border: '1px solid rgba(30,215,96,0.15)' }}>
-                <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: '#1ed760' }} />
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>
+              <div className="py-2 px-3 rounded-lg flex items-center gap-2 bg-zinc-900/80 border border-zinc-800">
+                <Zap className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                <p className="text-[11px] text-zinc-400">
                   Free forever. No credit card required.
                 </p>
               </div>
 
               <Button
                 type="submit"
-                className="w-full h-10 sm:h-11 font-bold text-xs sm:text-sm"
-                style={{ background: '#1ed760', color: '#000', borderRadius: '9999px', textTransform: 'uppercase', letterSpacing: '1.2px' }}
+                className="w-full h-10 sm:h-11 font-semibold text-xs sm:text-sm bg-white text-zinc-950 hover:bg-zinc-200 rounded-lg transition-colors"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -288,9 +287,9 @@ export default function SignupPage() {
               </Button>
             </form>
 
-            <p className="text-center text-xs sm:text-sm pt-0.5" style={{ color: '#b3b3b3' }}>
+            <p className="text-center text-xs sm:text-sm pt-0.5 text-zinc-400">
               Already have an account?{' '}
-              <Link href="/auth/login" className="font-bold" style={{ color: '#1ed760' }}>
+              <Link href="/auth/login" className="font-semibold text-white hover:underline">
                 Sign in
               </Link>
             </p>
@@ -299,7 +298,7 @@ export default function SignupPage() {
       </div>
 
       {/* Right Column - Visual */}
-      <div className="hidden lg:flex flex-col h-full p-6 xl:p-10 overflow-hidden justify-center items-center relative" style={{ background: '#181818', borderLeft: '1px solid #4d4d4d' }}>
+      <div className="hidden lg:flex flex-col h-full p-6 xl:p-10 overflow-hidden justify-center items-center relative" style={{ background: '#1c1c1f', borderLeft: '1px solid #3b424a' }}>
         {/* Decorative Gradient */}
         <div className="absolute top-0 left-0 w-[500px] h-[500px] rounded-full blur-[120px] -translate-y-1/2 -translate-x-1/2 pointer-events-none" style={{ background: 'rgba(30,215,96,0.08)' }} />
 
@@ -308,27 +307,27 @@ export default function SignupPage() {
           {/* Visual Grid */}
           <div className="grid grid-cols-2 gap-3 mb-6">
             <div className="space-y-3 pt-3">
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <Globe className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <Globe className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Global Ready</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Multi-currency support</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Multi-currency support</p>
               </div>
               <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: 'rgba(30,215,96,0.1)', border: '1px solid rgba(30,215,96,0.2)' }}>
-                <Target className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+                <Target className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Precision</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Accurate calculations</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Accurate calculations</p>
               </div>
             </div>
             <div className="space-y-3">
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <Users className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <Users className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Collaborate</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Manage teams easily</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Manage teams easily</p>
               </div>
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <Shield className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <Shield className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Secure</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Enterprise encryption</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Enterprise encryption</p>
               </div>
             </div>
           </div>
@@ -337,15 +336,15 @@ export default function SignupPage() {
             <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">
               Join 10,000+ Professionals
             </h2>
-            <p className="text-xs sm:text-sm mb-4" style={{ color: '#b3b3b3' }}>
+            <p className="text-xs sm:text-sm mb-4" style={{ color: '#939ea9' }}>
               Access professional tools and manage invoices like a pro.
             </p>
 
-            <div className="flex items-center space-x-3 text-xs" style={{ color: '#b3b3b3' }}>
+            <div className="flex items-center space-x-3 text-xs" style={{ color: '#939ea9' }}>
               <div className="flex -space-x-2">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: '#1f1f1f', border: '2px solid #121212' }}>
-                    <Users className="w-3 h-3" style={{ color: '#b3b3b3' }} />
+                  <div key={i} className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: '#1f2024', border: '2px solid #08090a' }}>
+                    <Users className="w-3 h-3" style={{ color: '#939ea9' }} />
                   </div>
                 ))}
               </div>

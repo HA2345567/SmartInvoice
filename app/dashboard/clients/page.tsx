@@ -1,4 +1,6 @@
 'use client';
+import RuneyPageOverview from '../components/RuneyPageOverview';
+import CustomerContacts from '../components/CustomerContacts';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -363,30 +365,30 @@ export default function ClientsPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p style={{ color: '#b3b3b3' }}>Loading client directory...</p>
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+          <p style={{ color: '#939ea9' }}>Loading client directory...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold text-white">Clients</h1>
+            <h1 className="text-[28px] font-semibold tracking-tight text-white">Customers</h1>
             <Badge
               variant="outline"
               className="text-xs"
-              style={{ background: 'rgba(30,215,96,0.15)', color: '#1ed760', border: '1px solid rgba(30,215,96,0.3)' }}
+              style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
             >
               {clients.length} {clients.length === 1 ? 'Client' : 'Clients'}
             </Badge>
           </div>
-          <p className="text-base mt-1" style={{ color: '#b3b3b3' }}>
-            Manage client profiles, billing information, and track invoiced totals
+          <p className="text-base mt-1" style={{ color: '#939ea9' }}>
+            Manage your client relationships and track their activity.
           </p>
         </div>
 
@@ -395,17 +397,17 @@ export default function ClientsPage() {
             variant="outline"
             onClick={() => fetchClients(true)}
             disabled={refreshing}
-            className="border-white/10 hover:bg-white/5 text-white"
+            className="border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
-            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#1ed760]' : ''}`} />
+            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
             {refreshing ? 'Syncing...' : 'Sync'}
           </Button>
 
           <Button
             variant="outline"
             onClick={handleExportClients}
-            className="border-white/10 hover:bg-white/5 text-white"
+            className="border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
             <Download className="w-4 h-4 mr-2" />
@@ -418,7 +420,7 @@ export default function ClientsPage() {
                 onClick={() => openDialog()}
                 className="font-bold text-sm"
                 style={{
-                  background: '#1ed760',
+                  background: '#d4d4d8',
                   color: '#000',
                   borderRadius: '9999px',
                   textTransform: 'uppercase',
@@ -426,27 +428,28 @@ export default function ClientsPage() {
                 }}
               >
                 <Plus className="w-4 h-4 mr-2 stroke-[3]" />
-                Add Client
+                New Customer
               </Button>
             </DialogTrigger>
 
             <DialogContent
-              className="sm:max-w-[500px]"
-              style={{ background: '#181818', border: '1px solid #4d4d4d' }}
+              className="max-h-[90vh] overflow-y-auto sm:max-w-[640px]"
+              style={{ background: '#171717', border: '1px solid #303030', borderRadius: '24px' }}
             >
               <DialogHeader>
                 <DialogTitle className="text-white">
-                  {editingClient ? 'Edit Client' : 'Add New Client'}
+                  {editingClient ? 'Edit Customer' : 'New Customer'}
                 </DialogTitle>
-                <DialogDescription style={{ color: '#b3b3b3' }}>
-                  {editingClient ? 'Update client contact and billing profile' : 'Add a new client to your invoicing database'}
+                <DialogDescription style={{ color: '#939ea9' }}>
+                  Add a company and its contacts. You can edit everything later.
                 </DialogDescription>
               </DialogHeader>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="border-b border-white/[.06] pb-3"><h3 className="text-sm font-semibold text-zinc-200">Business</h3><p className="mt-1 text-xs text-zinc-500">Company details and billing info</p></div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                    <Label htmlFor="name" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                       Name *
                     </Label>
                     <Input
@@ -455,13 +458,13 @@ export default function ClientsPage() {
                       onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                       placeholder="e.g. Acme Corp / Jane Doe"
                       className="h-11 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                       required
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="email" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                    <Label htmlFor="email" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                       Email *
                     </Label>
                     <Input
@@ -471,14 +474,14 @@ export default function ClientsPage() {
                       onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
                       placeholder="billing@client.com"
                       className="h-11 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                       required
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="company" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                  <Label htmlFor="company" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                     Company
                   </Label>
                   <Input
@@ -487,12 +490,12 @@ export default function ClientsPage() {
                     onChange={(e) => setFormData(prev => ({ ...prev, company: e.target.value }))}
                     placeholder="Legal entity or brand name"
                     className="h-11 text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                  <Label htmlFor="address" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                     Billing Address
                   </Label>
                   <Textarea
@@ -502,13 +505,13 @@ export default function ClientsPage() {
                     placeholder="Street, City, Postal Code, Country"
                     rows={2}
                     className="text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="gstNumber" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                    <Label htmlFor="gstNumber" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                       GST / Tax ID
                     </Label>
                     <Input
@@ -517,12 +520,12 @@ export default function ClientsPage() {
                       onChange={(e) => setFormData(prev => ({ ...prev, gstNumber: e.target.value }))}
                       placeholder="Tax ID (optional)"
                       className="h-11 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="currency" className="text-sm font-bold" style={{ color: '#b3b3b3' }}>
+                    <Label htmlFor="currency" className="text-sm font-bold" style={{ color: '#939ea9' }}>
                       Default Currency
                     </Label>
                     <select
@@ -530,7 +533,7 @@ export default function ClientsPage() {
                       value={formData.currency}
                       onChange={(e) => setFormData(prev => ({ ...prev, currency: e.target.value }))}
                       className="w-full h-11 px-3 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     >
                       {currencies.map(c => (
                         <option key={c.value} value={c.value}>{c.label}</option>
@@ -539,12 +542,13 @@ export default function ClientsPage() {
                   </div>
                 </div>
 
+                <CustomerContacts customerId={editingClient?.id || `draft-${formData.company || 'new'}`} fallbackId={`draft-${formData.company || 'new'}`} name={formData.name} email={formData.email} onPrimaryChange={(name,email)=>setFormData(previous=>({...previous,name,email}))} />
                 <DialogFooter className="pt-3">
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={closeDialog}
-                    style={{ color: '#b3b3b3' }}
+                    style={{ color: '#939ea9' }}
                   >
                     Cancel
                   </Button>
@@ -552,14 +556,14 @@ export default function ClientsPage() {
                     type="submit"
                     disabled={formLoading}
                     className="font-bold text-sm"
-                    style={{ background: '#1ed760', color: '#000', borderRadius: '9999px' }}
+                    style={{ background: '#d4d4d8', color: '#000', borderRadius: '9999px' }}
                   >
                     {formLoading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : editingClient ? (
                       'Update Client'
                     ) : (
-                      'Add Client'
+                      'New Customer'
                     )}
                   </Button>
                 </DialogFooter>
@@ -569,66 +573,19 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }} className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#b3b3b3' }}>
-              Total Clients
-            </span>
-            <Users className="w-4 h-4" style={{ color: '#1ed760' }} />
-          </div>
-          <div className="text-2xl font-bold text-white mt-2">{stats.total}</div>
-          <div className="text-xs mt-1" style={{ color: '#b3b3b3' }}>All registered accounts</div>
-        </Card>
-
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }} className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#b3b3b3' }}>
-              Active Clients
-            </span>
-            <CheckCircle className="w-4 h-4" style={{ color: '#1ed760' }} />
-          </div>
-          <div className="text-2xl font-bold text-white mt-2">{stats.active}</div>
-          <div className="text-xs mt-1" style={{ color: '#b3b3b3' }}>In good standing</div>
-        </Card>
-
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }} className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#b3b3b3' }}>
-              Total Invoices
-            </span>
-            <FileText className="w-4 h-4" style={{ color: '#1ed760' }} />
-          </div>
-          <div className="text-2xl font-bold text-white mt-2">{stats.totalInvoices}</div>
-          <div className="text-xs mt-1" style={{ color: '#b3b3b3' }}>Linked invoice records</div>
-        </Card>
-
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }} className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#b3b3b3' }}>
-              Total Billed
-            </span>
-            <TrendingUp className="w-4 h-4" style={{ color: '#1ed760' }} />
-          </div>
-          <div className="text-2xl font-bold" style={{ color: '#1ed760' }}>
-            {formatCurrency(stats.totalBilled)}
-          </div>
-          <div className="text-xs mt-1" style={{ color: '#b3b3b3' }}>Cumulative revenue</div>
-        </Card>
-      </div>
+      <RuneyPageOverview kind="customers" records={clients} />
 
       {/* Search & Filter Bar */}
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardContent className="p-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: '#b3b3b3' }} />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" style={{ color: '#939ea9' }} />
             <Input
               placeholder="Search clients by name, email, company, or tax ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10 pr-10 text-white h-11"
-              style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+              style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
             />
             {searchTerm && (
               <button
@@ -644,14 +601,14 @@ export default function ClientsPage() {
 
       {/* Clients Grid */}
       {filteredClients.length === 0 ? (
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+        <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
           <CardContent className="pt-6">
             <div className="text-center py-12">
-              <Users className="w-12 h-12 mx-auto mb-4" style={{ color: '#4d4d4d' }} />
+              <Users className="w-12 h-12 mx-auto mb-4" style={{ color: '#3b424a' }} />
               <h3 className="text-lg font-bold text-white mb-2">
                 {searchTerm ? 'No clients match your search' : 'No clients yet'}
               </h3>
-              <p className="text-sm mb-6 max-w-md mx-auto" style={{ color: '#b3b3b3' }}>
+              <p className="text-sm mb-6 max-w-md mx-auto" style={{ color: '#939ea9' }}>
                 {searchTerm
                   ? 'Try searching with a different name, email, or company.'
                   : 'Add your first client to start generating beautiful invoices and tracking receivables.'}
@@ -661,7 +618,7 @@ export default function ClientsPage() {
                   onClick={() => openDialog()}
                   className="font-bold text-sm"
                   style={{
-                    background: '#1ed760',
+                    background: '#d4d4d8',
                     color: '#000',
                     borderRadius: '9999px',
                     textTransform: 'uppercase',
@@ -681,11 +638,11 @@ export default function ClientsPage() {
             <Card
               key={client.id}
               style={{
-                background: '#181818',
-                border: '1px solid #4d4d4d',
+                background: '#1c1c1f',
+                border: '1px solid #3b424a',
                 borderRadius: '8px',
               }}
-              className="hover:border-[#1ed760]/50 transition-all p-5 flex flex-col justify-between"
+              className="hover:border-[#d4d4d8]/50 transition-all p-5 flex flex-col justify-between"
             >
               <div>
                 {/* Header & Actions */}
@@ -694,16 +651,16 @@ export default function ClientsPage() {
                     <div
                       className="w-11 h-11 font-bold rounded-full flex items-center justify-center text-base flex-shrink-0"
                       style={{
-                        background: 'rgba(30,215,96,0.15)',
-                        border: '1px solid rgba(30,215,96,0.3)',
-                        color: '#1ed760',
+                        background: 'rgba(212,212,216,0.15)',
+                        border: '1px solid rgba(212,212,216,0.3)',
+                        color: '#d4d4d8',
                       }}
                     >
                       {(client.name || 'C').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="text-white font-bold text-base truncate">{client.name}</h3>
-                      <p className="text-xs truncate flex items-center gap-1.5 mt-0.5" style={{ color: '#b3b3b3' }}>
+                      <p className="text-xs truncate flex items-center gap-1.5 mt-0.5" style={{ color: '#939ea9' }}>
                         <Mail className="w-3.5 h-3.5 flex-shrink-0" />
                         <span className="truncate">{client.email}</span>
                       </p>
@@ -736,14 +693,14 @@ export default function ClientsPage() {
                 <div className="space-y-2 mb-4">
                   {client.company && (
                     <div className="flex items-center gap-2 text-xs text-zinc-300">
-                      <Building className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#b3b3b3' }} />
+                      <Building className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#939ea9' }} />
                       <span className="truncate">{client.company}</span>
                     </div>
                   )}
 
                   {client.address && (
                     <div className="flex items-start gap-2 text-xs text-zinc-300">
-                      <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: '#b3b3b3' }} />
+                      <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: '#939ea9' }} />
                       <span className="line-clamp-2">{client.address}</span>
                     </div>
                   )}
@@ -752,16 +709,16 @@ export default function ClientsPage() {
                     {client.gstNumber && (
                       <Badge
                         variant="outline"
-                        className="text-[11px] px-2 py-0.5 border-white/10"
-                        style={{ background: '#1f1f1f', color: '#b3b3b3' }}
+                        className="text-[11px] px-2 py-0.5 border-dashboard-border"
+                        style={{ background: '#1f2024', color: '#939ea9' }}
                       >
                         Tax ID: {client.gstNumber}
                       </Badge>
                     )}
                     <Badge
                       variant="outline"
-                      className="text-[11px] px-2 py-0.5 border-white/10"
-                      style={{ background: '#1f1f1f', color: '#b3b3b3' }}
+                      className="text-[11px] px-2 py-0.5 border-dashboard-border"
+                      style={{ background: '#1f2024', color: '#939ea9' }}
                     >
                       {client.currency || 'USD'}
                     </Badge>
@@ -774,13 +731,13 @@ export default function ClientsPage() {
                 className="grid grid-cols-2 gap-3 pt-3 -mx-5 -mb-5 px-5 py-3.5 mt-2"
                 style={{
                   borderTop: '1px solid #2e2e2e',
-                  background: '#141414',
+                  background: '#08090a',
                   borderBottomLeftRadius: '8px',
                   borderBottomRightRadius: '8px',
                 }}
               >
                 <div className="text-center pr-2" style={{ borderRight: '1px solid #2e2e2e' }}>
-                  <div className="text-xs flex items-center justify-center gap-1 mb-0.5" style={{ color: '#b3b3b3' }}>
+                  <div className="text-xs flex items-center justify-center gap-1 mb-0.5" style={{ color: '#939ea9' }}>
                     <FileText className="w-3.5 h-3.5" />
                     <span>Invoices</span>
                   </div>
@@ -788,11 +745,11 @@ export default function ClientsPage() {
                 </div>
 
                 <div className="text-center pl-2">
-                  <div className="text-xs flex items-center justify-center gap-1 mb-0.5" style={{ color: '#1ed760' }}>
+                  <div className="text-xs flex items-center justify-center gap-1 mb-0.5" style={{ color: '#d4d4d8' }}>
                     <DollarSign className="w-3.5 h-3.5" />
                     <span>Total Billed</span>
                   </div>
-                  <p className="text-base font-bold" style={{ color: '#1ed760' }}>
+                  <p className="text-base font-bold" style={{ color: '#d4d4d8' }}>
                     {formatCurrency(client.totalAmount || 0, client.currency || 'USD')}
                   </p>
                 </div>

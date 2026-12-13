@@ -1,0 +1,4 @@
+@font-face{font-family:'Hedvig Letters Serif';src:url('/fonts/hedvig-letters-serif/hedvig-letters-serif.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap;}
+.si-site :is(h1,h2),.si-site .sl-tour-caption h3{font-family:'Hedvig Letters Serif',Georgia,serif;font-weight:400;}
+.si-site .sl-hero h1{font-family:'Hedvig Letters Serif',Georgia,serif;font-size:clamp(42px,5.2vw,66px);line-height:1.09;letter-spacing:-.045em;max-width:820px;}
+.si-site .sl-section-title h2,.si-site .sl-footer-invitation h2{font-family:'Hedvig Letters Serif',Georgia,serif;}

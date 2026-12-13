@@ -1,0 +1,167 @@
+/* smartinvoice.dev theme, built from the Linear design.md
+   Usage: import once at the app root. Dark is the default; light applies via
+   prefers-color-scheme or [data-theme="light"]. Force the light theme on the
+   public invoice page and in the PDF template. */
+
+:root {
+  /* ---------- Raw scales (from design.md) ---------- */
+  --color-primary-50: #f7f7f8;  --color-primary-100: #eef0f1; --color-primary-200: #d8dbdf;
+  --color-primary-300: #bbc2c9; --color-primary-400: #939ea9; --color-primary-500: #71808e;
+  --color-primary-600: #5f6b77; --color-primary-700: #4d5760; --color-primary-800: #3b424a;
+  --color-primary-900: #2e3338; --color-primary-950: #08090a;
+
+  --color-secondary-50: #f7f7f8;  --color-secondary-100: #efeff0; --color-secondary-200: #dadadd;
+  --color-secondary-300: #bfbfc5; --color-secondary-400: #9999a3; --color-secondary-500: #797986;
+  --color-secondary-600: #666671; --color-secondary-700: #52525b; --color-secondary-800: #3f3f46;
+  --color-secondary-900: #313135; --color-secondary-950: #1c1c1f;
+
+  --color-accent-50: #f7f7f8;  --color-accent-100: #eeeff1; --color-accent-200: #d8dade;
+  --color-accent-300: #bcc0c7; --color-accent-400: #959ba7; --color-accent-500: #6b7280;
+  --color-accent-600: #626875; --color-accent-700: #4f545e; --color-accent-800: #3c4048;
+  --color-accent-900: #2f3237; --color-accent-950: #1f2024;
+
+  --color-neutral-50: #f7f8f8;  --color-neutral-100: #eff1f1; --color-neutral-200: #d9dddd;
+  --color-neutral-300: #bec6c6; --color-neutral-400: #97a5a5; --color-neutral-500: #778888;
+  --color-neutral-600: #647272; --color-neutral-700: #515c5c; --color-neutral-800: #3e4747;
+  --color-neutral-900: #303636; --color-neutral-950: #1f2323;
+
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+
+  --color-brand: #6e79e8;
+  --color-brand-contrast: #ffffff;
+
+  /* ---------- Typography ---------- */
+  --font-sans: "Inter Variable", "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Berkeley Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --font-size-xs: 0.625rem;
+  --font-size-sm: 0.708rem;
+  --font-size-base: 0.885rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.121rem;
+  --font-size-2xl: 1.416rem;
+  --font-size-3xl: 2.75rem;
+  --font-size-4xl: 4.5rem;
+
+  --font-weight-normal: 400;
+  --font-weight-w450: 450;
+  --font-weight-medium: 500;
+  --font-weight-w510: 510;
+  --font-weight-w590: 590;
+
+  /* ---------- Spacing ---------- */
+  --spacing-0: 0;
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-5: 1.25rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 1.875rem;
+  --spacing-12: 2.875rem;
+
+  /* ---------- Radius ---------- */
+  --radius-none: 0;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.354rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 1.1799rem;
+  --radius-2xl: 1rem;
+  --radius-full: 9999px;
+
+  /* ---------- Shadows ---------- */
+  --shadow-sm: lch(100 0 0 / 0.137) 0px 0px 0px 1px, lch(0 0 0 / 0.3) 0px 0.5px 1px 1px;
+  --shadow-md: rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset;
+  --shadow-lg: rgb(8, 9, 10) 0px 0px 0px 1.88788px;
+  --shadow-xl: rgba(255, 255, 255, 0.03) 0px 0px 0px 1px inset,
+               rgba(255, 255, 255, 0.04) 0px 1px 0px 0px inset,
+               rgba(0, 0, 0, 0.6) 0px 0px 0px 1px,
+               rgba(0, 0, 0, 0.1) 0px 4px 4px 0px;
+
+  /* ---------- Semantic tokens: DARK (default) ---------- */
+  color-scheme: dark;
+  --bg-app: var(--color-primary-950);
+  --bg-surface: var(--color-secondary-950);
+  --bg-raised: var(--color-accent-950);
+  --bg-hover: var(--color-primary-900);
+  --border: var(--color-primary-900);
+  --border-strong: var(--color-primary-800);
+  --text: var(--color-primary-50);
+  --text-muted: var(--color-primary-400);
+  --text-faint: var(--color-primary-500);
+  --focus-ring: var(--color-brand);
+  --shadow-card: var(--shadow-xl);
+}
+
+/* ---------- LIGHT ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-app: var(--color-primary-50);
+  --bg-surface: #ffffff;
+  --bg-raised: var(--color-primary-100);
+  --bg-hover: var(--color-primary-100);
+  --border: var(--color-primary-200);
+  --border-strong: var(--color-primary-300);
+  --text: var(--color-primary-950);
+  --text-muted: var(--color-primary-600);
+  --text-faint: var(--color-primary-500);
+  --shadow-card: 0 0 0 1px var(--color-primary-200), 0 1px 2px rgb(8 9 10 / 0.06);
+}
+
+/* ---------- Base & Utilities ---------- */
+html { -webkit-text-size-adjust: 100%; }
+
+.money, .num, td.num, th.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  text-align: right;
+  white-space: nowrap;
+}
+
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+.linear-card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border);
+}
+
+.linear-badge {
+  display: inline-flex; align-items: center; gap: var(--spacing-1);
+  padding: 0.125rem var(--spacing-2);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm); font-weight: var(--font-weight-w510);
+  background: color-mix(in srgb, var(--_c, var(--color-primary-500)) 16%, transparent);
+  color: var(--_c, var(--text-muted));
+}
+.linear-badge::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: currentColor; }
+.linear-badge[data-status="draft"]     { --_c: var(--color-primary-400); }
+.linear-badge[data-status="sent"]      { --_c: var(--color-brand); }
+.linear-badge[data-status="viewed"]    { --_c: var(--color-brand); }
+.linear-badge[data-status="partial"]   { --_c: var(--color-warning); }
+.linear-badge[data-status="overdue"]   { --_c: var(--color-error); }
+.linear-badge[data-status="paid"]      { --_c: var(--color-success); }
+.linear-badge[data-status="void"]      { --_c: var(--color-primary-500); text-decoration: line-through; }
+
+/* Public invoice page and PDF: always light, print-friendly */
+.invoice-sheet {
+  background: #ffffff;
+  color: var(--color-primary-950);
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: var(--spacing-8);
+  border-radius: var(--radius-lg);
+}
+
+@media print {
+  body { background: #ffffff !important; color: #000000 !important; }
+  .invoice-sheet { box-shadow: none !important; padding: 0 !important; max-width: none !important; }
+  .no-print { display: none !important; }
+}

@@ -1,6 +1,9 @@
 'use client';
+import SettingsWorkspace from '../components/SettingsWorkspace';
+import './settings.css';
+import { RuneySettingsSection, settingsNavigation } from '../components/RuneySettingsSections';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,29 +13,25 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Save,
   Building,
   Mail,
   Bell,
-  CreditCard,
-  Shield,
   Sparkles,
   Zap,
   Settings as SettingsIcon,
   User,
-  Globe,
-  Loader as Loader2,
-  CircleCheck as CheckCircle,
+  Loader2,
   Eye,
   EyeOff,
   Upload,
   Trash2,
-  CheckCircle2,
-  Image as ImageIcon
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { MacIcon } from '@/components/ui/mac-icon';
 
 interface Settings {
   name: string;
@@ -80,23 +79,73 @@ const defaultSettings: Settings = {
   avatar: '',
 };
 
+const PROVIDER_DEFAULTS: Record<string, { model: string; placeholder: string; baseUrl: string }> = {
+  gemini: {
+    model: 'gemini-2.0-flash',
+    placeholder: 'AIzaSy...',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+  },
+  openai: {
+    model: 'gpt-4o-mini',
+    placeholder: 'sk-...',
+    baseUrl: 'https://api.openai.com/v1',
+  },
+  claude: {
+    model: 'claude-3-5-sonnet-20241022',
+    placeholder: 'sk-ant-...',
+    baseUrl: 'https://api.anthropic.com/v1',
+  },
+  groq: {
+    model: 'llama-3.3-70b-versatile',
+    placeholder: 'gsk_...',
+    baseUrl: 'https://api.groq.com/openai/v1',
+  },
+  openrouter: {
+    model: 'google/gemini-2.5-flash',
+    placeholder: 'sk-or-v1-...',
+    baseUrl: 'https://openrouter.ai/api/v1',
+  },
+  deepseek: {
+    model: 'deepseek-chat',
+    placeholder: 'sk-...',
+    baseUrl: 'https://api.deepseek.com/v1',
+  },
+  custom: {
+    model: 'llama3',
+    placeholder: 'sk-...',
+    baseUrl: 'http://localhost:11434/v1',
+  },
+};
+
 export default function SettingsPage() {
+  return <SettingsWorkspace account={<AccountSettings />} />;
+}
+
+function AccountSettings() {
   const { toast } = useToast();
   const { user, session, refreshUser } = useAuth();
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState('workspace');
+  useEffect(() => {
+    const selectSection = () => {
+      const section = window.location.hash.slice(1);
+      if (settingsNavigation.some(item => item.id === section)) setActiveTab(section);
+    };
+    selectSection();
+    window.addEventListener('hashchange', selectSection);
+    return () => window.removeEventListener('hashchange', selectSection);
+  }, []);
   const [showApiKey, setShowApiKey] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    fetchSettings();
-  }, [session]);
-
-  const fetchSettings = async () => {
-    const token = session?.access_token || (typeof window !== 'undefined' ? localStorage.getItem('auth-token') : null);
+  const fetchSettings = useCallback(async () => {
+    const token =
+      session?.access_token ||
+      (typeof window !== 'undefined' ? localStorage.getItem('auth-token') : null);
     if (!token) {
       setLoading(false);
       return;
@@ -104,9 +153,7 @@ export default function SettingsPage() {
 
     try {
       const response = await fetch('/api/user/settings', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (response.ok) {
@@ -139,10 +186,16 @@ export default function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [session?.access_token]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
 
   const handleSave = async () => {
-    const token = session?.access_token || (typeof window !== 'undefined' ? localStorage.getItem('auth-token') : null);
+    const token =
+      session?.access_token ||
+      (typeof window !== 'undefined' ? localStorage.getItem('auth-token') : null);
     if (!token) {
       toast({
         title: 'Authentication Required',
@@ -169,7 +222,7 @@ export default function SettingsPage() {
         await refreshUser();
         toast({
           title: 'Settings Saved',
-          description: 'Your settings have been updated successfully across your account.',
+          description: 'Your preferences have been updated across your account.',
         });
       } else {
         throw new Error(data.details || data.error || 'Failed to save settings');
@@ -186,10 +239,7 @@ export default function SettingsPage() {
   };
 
   const handleInputChange = (field: keyof Settings, value: string | number | boolean) => {
-    setSettings(prev => ({
-      ...prev,
-      [field]: value,
-    }));
+    setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,7 +249,7 @@ export default function SettingsPage() {
     if (file.size > 2 * 1024 * 1024) {
       toast({
         title: 'File Too Large',
-        description: 'Logo file size must be less than 2MB',
+        description: 'Logo file size must be less than 2MB.',
         variant: 'destructive',
       });
       return;
@@ -222,7 +272,7 @@ export default function SettingsPage() {
         handleInputChange('avatar', data.url);
         toast({
           title: 'Logo Uploaded',
-          description: 'Company logo uploaded successfully. Save changes to apply.',
+          description: 'Company logo uploaded. Click Save Changes to persist.',
         });
       } else {
         const errData = await res.json();
@@ -252,12 +302,8 @@ export default function SettingsPage() {
     setTestingAi(true);
     try {
       const token = session?.access_token || localStorage.getItem('auth-token');
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const res = await fetch('/api/ai/enhance', {
         method: 'POST',
@@ -272,12 +318,12 @@ export default function SettingsPage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
         toast({
           title: 'AI Connection Verified',
-          description: `Successfully connected to ${settings.aiProvider.toUpperCase()} (${settings.aiModel || 'default'}).`,
+          description: `Connected to ${settings.aiProvider.toUpperCase()} (${settings.aiModel || 'default'}).`,
         });
       } else {
         throw new Error(data.details || data.error || 'Failed to verify AI provider connection');
@@ -285,7 +331,7 @@ export default function SettingsPage() {
     } catch (error: any) {
       toast({
         title: 'AI Connection Failed',
-        description: error.message || 'Verification failed. Please check your API key and provider settings.',
+        description: error.message || 'Verification failed. Check your API key and provider.',
         variant: 'destructive',
       });
     } finally {
@@ -295,38 +341,40 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p style={{ color: '#b3b3b3' }}>Loading settings...</p>
+      <div className="flex items-center justify-center min-h-[420px]">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-7 h-7 animate-spin mx-auto text-zinc-400" />
+          <p className="text-xs text-zinc-400">Loading settings...</p>
         </div>
       </div>
     );
   }
 
+  const activeProviderDefaults = PROVIDER_DEFAULTS[settings.aiProvider] || PROVIDER_DEFAULTS.gemini;
+
   return (
-    <div className="space-y-6">
+    <div className="workspace-page max-w-none mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">Settings</h1>
-          <p className="text-base text-dark-muted">
-            Configure your SmartInvoice preferences, company branding, and AI integration
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">Settings</h1>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            Manage your profile, business tax details, invoice defaults, and BYOK AI keys
           </p>
         </div>
         <Button
           onClick={handleSave}
           disabled={saving}
-          className="font-bold text-sm bg-[#1ed760] text-black hover:bg-[#1abe53] rounded-full uppercase tracking-wider px-6 h-11"
+          className="bg-white text-zinc-950 hover:bg-zinc-200 rounded-lg text-xs font-medium h-10 px-5 shrink-0"
         >
           {saving ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
               Saving...
             </>
           ) : (
             <>
-              <Save className="w-4 h-4 mr-2" />
+              <Save className="w-3.5 h-3.5 mr-2" />
               Save Changes
             </>
           )}
@@ -334,100 +382,76 @@ export default function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 h-auto bg-[#181818] p-1 rounded-xl border border-white/10">
-          <TabsTrigger value="profile" className="data-[state=active]:bg-[#1f1f1f] data-[state=active]:text-[#1ed760] text-xs sm:text-sm py-2.5">
-            <User className="w-4 h-4 mr-2" />
-            <span>Profile</span>
-          </TabsTrigger>
-          <TabsTrigger value="business" className="data-[state=active]:bg-[#1f1f1f] data-[state=active]:text-[#1ed760] text-xs sm:text-sm py-2.5">
-            <Building className="w-4 h-4 mr-2" />
-            <span>Business</span>
-          </TabsTrigger>
-          <TabsTrigger value="invoices" className="data-[state=active]:bg-[#1f1f1f] data-[state=active]:text-[#1ed760] text-xs sm:text-sm py-2.5">
-            <SettingsIcon className="w-4 h-4 mr-2" />
-            <span>Invoices</span>
-          </TabsTrigger>
-          <TabsTrigger value="notifications" className="data-[state=active]:bg-[#1f1f1f] data-[state=active]:text-[#1ed760] text-xs sm:text-sm py-2.5">
-            <Bell className="w-4 h-4 mr-2" />
-            <span>Notifications</span>
-          </TabsTrigger>
-          <TabsTrigger value="ai" className="data-[state=active]:bg-[#1f1f1f] data-[state=active]:text-[#1ed760] text-xs sm:text-sm py-2.5">
-            <Sparkles className="w-4 h-4 mr-2 text-[#1ed760]" />
-            <span>AI Settings</span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="runey-settings-layout">
+        <TabsList className="runey-settings-nav">{settingsNavigation.map(item => { const Icon=item.icon; return <TabsTrigger key={item.id} value={item.id} className="runey-settings-link"><Icon className="h-4 w-4"/>{item.label}</TabsTrigger>; })}</TabsList><div className="runey-settings-body">{settingsNavigation.filter(item => !['profile','business','invoices','notifications','ai'].includes(item.id)).map(item => <TabsContent key={item.id} value={item.id} className="mt-0"><RuneySettingsSection section={item.id}/></TabsContent>)}
 
         {/* Profile Tab */}
-        <TabsContent value="profile" className="space-y-6">
-          <Card className="card-dark-mist border-[#4d4d4d]">
-            <CardHeader>
+        <TabsContent value="profile" className="space-y-6 mt-0">
+          <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#1ed760]/10 border border-[#1ed760]/20">
-                  <User className="w-5 h-5 text-[#1ed760]" />
-                </div>
+                <MacIcon icon={User} tint="blue" size="md" />
                 <div>
-                  <CardTitle className="text-white">Profile Information</CardTitle>
-                  <CardDescription className="text-dark-muted">
-                    Your personal account details and branding avatar
+                  <CardTitle className="text-white text-base font-semibold">Profile Information</CardTitle>
+                  <CardDescription className="text-zinc-400 text-xs mt-0.5">
+                    Your personal account details and company branding avatar
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-xl bg-[#1f1f1f] border border-white/5">
-                <div className="relative group">
+              <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
+                <div className="shrink-0">
                   {settings.avatar ? (
                     <img
                       src={settings.avatar}
-                      alt="Avatar"
-                      className="w-20 h-20 rounded-full object-cover border-2 border-[#1ed760]"
+                      alt={`${settings.company || settings.name || 'Company'} logo`}
+                      className="w-16 h-16 rounded-lg object-cover border border-zinc-700"
                     />
                   ) : (
-                    <div className="w-20 h-20 rounded-full bg-[#1ed760] text-black font-bold text-2xl flex items-center justify-center shadow-lg">
+                    <div className="w-16 h-16 rounded-lg bg-zinc-800 border border-zinc-700 text-white font-semibold text-xl flex items-center justify-center">
                       {(settings.name || user?.email || 'U').charAt(0).toUpperCase()}
                     </div>
                   )}
                 </div>
                 <div className="flex-1 text-center sm:text-left">
-                  <p className="text-lg font-bold text-white">{settings.name || 'Your Name'}</p>
-                  <p className="text-sm text-dark-muted">{user?.email}</p>
-                  <div className="flex items-center justify-center sm:justify-start gap-3 mt-3">
-                    <label className="cursor-pointer">
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoUpload}
-                        className="hidden"
-                        disabled={uploadingLogo}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={uploadingLogo}
-                        className="bg-[#282828] border-white/10 hover:bg-[#333] text-white text-xs"
-                        onClick={() => (document.querySelector('input[type="file"]') as HTMLInputElement)?.click()}
-                      >
-                        {uploadingLogo ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                            Uploading...
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="w-3.5 h-3.5 mr-1.5 text-[#1ed760]" />
-                            Upload Photo / Logo
-                          </>
-                        )}
-                      </Button>
-                    </label>
+                  <p className="text-sm font-semibold text-white">{settings.name || 'Your Name'}</p>
+                  <p className="text-xs text-zinc-400">{user?.email}</p>
+                  <div className="flex items-center justify-center sm:justify-start gap-2.5 mt-3">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLogoUpload}
+                      className="hidden"
+                      disabled={uploadingLogo}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingLogo}
+                      className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs h-9"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          Uploading...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5 mr-1.5" />
+                          Upload Photo / Logo
+                        </>
+                      )}
+                    </Button>
                     {settings.avatar && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-red-400 hover:text-red-300 text-xs hover:bg-red-500/10"
+                        className="text-red-400 hover:text-red-300 text-xs h-9 hover:bg-red-500/10"
                         onClick={() => handleInputChange('avatar', '')}
                       >
                         <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -438,46 +462,47 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <Separator className="bg-[#4d4d4d]" />
+              <Separator className="bg-zinc-800/80" />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="text-sm font-bold text-dark-muted">Full Name</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="name" className="text-zinc-400 text-xs">Full Name</Label>
                   <Input
                     id="name"
                     value={settings.name}
                     onChange={(e) => handleInputChange('name', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm"
                     placeholder="Your name"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="company" className="text-sm font-bold text-dark-muted">Company Name</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="company" className="text-zinc-400 text-xs">Company Name</Label>
                   <Input
                     id="company"
                     value={settings.company}
                     onChange={(e) => handleInputChange('company', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm"
                     placeholder="Your company name"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="text-sm font-bold text-dark-muted">Phone Number</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="phone" className="text-zinc-400 text-xs">Phone Number</Label>
                   <Input
                     id="phone"
+                    type="tel"
                     value={settings.phone}
                     onChange={(e) => handleInputChange('phone', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm"
                     placeholder="+1 234 567 8900"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="text-sm font-bold text-dark-muted">Account Email</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="email" className="text-zinc-400 text-xs">Account Email</Label>
                   <Input
                     id="email"
                     value={user?.email || ''}
                     disabled
-                    className="h-12 text-gray-400 bg-[#141414] border-[#333] cursor-not-allowed"
+                    className="h-10 text-zinc-500 bg-zinc-950 border-zinc-800/70 cursor-not-allowed text-sm"
                   />
                 </div>
               </div>
@@ -486,85 +511,91 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* Business Tab */}
-        <TabsContent value="business" className="space-y-6">
-          <Card className="card-dark-mist border-[#4d4d4d]">
-            <CardHeader>
+        <TabsContent value="business" className="space-y-6 mt-0">
+          <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#1ed760]/10 border border-[#1ed760]/20">
-                  <Building className="w-5 h-5 text-[#1ed760]" />
-                </div>
+                <MacIcon icon={Building} tint="indigo" size="md" />
                 <div>
-                  <CardTitle className="text-white">Business Details & Tax Information</CardTitle>
-                  <CardDescription className="text-dark-muted">
+                  <CardTitle className="text-white text-base font-semibold">Business Details &amp; Tax</CardTitle>
+                  <CardDescription className="text-zinc-400 text-xs mt-0.5">
                     Official business address, tax IDs, and default currency for issued invoices
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="address" className="text-sm font-bold text-dark-muted">Business Address</Label>
+            <CardContent className="space-y-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="address" className="text-zinc-400 text-xs">Business Address</Label>
                 <Textarea
                   id="address"
                   value={settings.address}
                   onChange={(e) => handleInputChange('address', e.target.value)}
                   rows={3}
-                  className="text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                  className="text-white bg-zinc-900 border-zinc-800 text-sm resize-none"
                   placeholder="Street address, City, State, ZIP, Country"
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="gstNumber" className="text-sm font-bold text-dark-muted">GST / Tax Identification Number</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="gstNumber" className="text-zinc-400 text-xs">GST / VAT / EIN Number</Label>
                   <Input
                     id="gstNumber"
                     value={settings.gstNumber}
                     onChange={(e) => handleInputChange('gstNumber', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm"
                     placeholder="e.g. 22AAAAA0000A1Z5"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="currency" className="text-sm font-bold text-dark-muted">Default Invoice Currency</Label>
-                  <select
-                    id="currency"
-                    value={settings.currency}
-                    onChange={(e) => handleInputChange('currency', e.target.value)}
-                    className="w-full h-12 px-3 text-white bg-[#1f1f1f] border border-[#4d4d4d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#1ed760]"
-                  >
-                    <option value="USD">USD - US Dollar ($)</option>
-                    <option value="EUR">EUR - Euro (€)</option>
-                    <option value="GBP">GBP - British Pound (£)</option>
-                    <option value="INR">INR - Indian Rupee (₹)</option>
-                    <option value="AUD">AUD - Australian Dollar ($)</option>
-                    <option value="CAD">CAD - Canadian Dollar ($)</option>
-                    <option value="SGD">SGD - Singapore Dollar ($)</option>
-                  </select>
+                <div className="space-y-1.5">
+                  <Label htmlFor="currency" className="text-zinc-400 text-xs">Default Invoice Currency</Label>
+                  <Select value={settings.currency} onValueChange={(val) => handleInputChange('currency', val)}>
+                    <SelectTrigger id="currency" className="h-10 bg-zinc-900 border-zinc-800 text-white text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                      <SelectItem value="USD">USD - US Dollar ($)</SelectItem>
+                      <SelectItem value="EUR">EUR - Euro (€)</SelectItem>
+                      <SelectItem value="GBP">GBP - British Pound (£)</SelectItem>
+                      <SelectItem value="INR">INR - Indian Rupee (₹)</SelectItem>
+                      <SelectItem value="AUD">AUD - Australian Dollar (A$)</SelectItem>
+                      <SelectItem value="CAD">CAD - Canadian Dollar (C$)</SelectItem>
+                      <SelectItem value="SGD">SGD - Singapore Dollar (S$)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="defaultGstRate" className="text-sm font-bold text-dark-muted">Default GST Rate (%)</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="defaultGstRate" className="text-zinc-400 text-xs">Default GST Rate (%)</Label>
                   <Input
                     id="defaultGstRate"
                     type="number"
+                    inputMode="decimal"
+                    onWheel={(e) => e.currentTarget.blur()}
                     step="0.01"
                     value={settings.defaultGstRate}
-                    onChange={(e) => handleInputChange('defaultGstRate', e.target.value === '' ? 0 : parseFloat(e.target.value))}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    onChange={(e) =>
+                      handleInputChange('defaultGstRate', e.target.value === '' ? 0 : parseFloat(e.target.value))
+                    }
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm tabular-nums"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="defaultTaxRate" className="text-sm font-bold text-dark-muted">Default Tax Rate (%)</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="defaultTaxRate" className="text-zinc-400 text-xs">Default Tax Rate (%)</Label>
                   <Input
                     id="defaultTaxRate"
                     type="number"
+                    inputMode="decimal"
+                    onWheel={(e) => e.currentTarget.blur()}
                     step="0.01"
                     value={settings.defaultTaxRate}
-                    onChange={(e) => handleInputChange('defaultTaxRate', e.target.value === '' ? 0 : parseFloat(e.target.value))}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    onChange={(e) =>
+                      handleInputChange('defaultTaxRate', e.target.value === '' ? 0 : parseFloat(e.target.value))
+                    }
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -573,66 +604,62 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* Invoices Tab */}
-        <TabsContent value="invoices" className="space-y-6">
-          <Card className="card-dark-mist border-[#4d4d4d]">
-            <CardHeader>
+        <TabsContent value="invoices" className="space-y-6 mt-0">
+          <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#1ed760]/10 border border-[#1ed760]/20">
-                  <SettingsIcon className="w-5 h-5 text-[#1ed760]" />
-                </div>
+                <MacIcon icon={SettingsIcon} tint="slate" size="md" />
                 <div>
-                  <CardTitle className="text-white">Invoice Preset Defaults</CardTitle>
-                  <CardDescription className="text-dark-muted">
-                    Configure default numbering formats, terms & conditions, and footer notes
+                  <CardTitle className="text-white text-base font-semibold">Invoice Preset Defaults</CardTitle>
+                  <CardDescription className="text-zinc-400 text-xs mt-0.5">
+                    Configure numbering prefixes, default payment terms, and footer notes
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="invoicePrefix" className="text-sm font-bold text-dark-muted">Invoice Number Prefix</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="invoicePrefix" className="text-zinc-400 text-xs">Invoice Number Prefix</Label>
                   <Input
                     id="invoicePrefix"
                     value={settings.invoicePrefix}
                     onChange={(e) => handleInputChange('invoicePrefix', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm"
                     placeholder="INV"
                   />
                 </div>
-                <div className="flex items-end p-4 rounded-lg bg-[#1f1f1f] border border-white/5">
-                  <div className="flex items-center justify-between w-full">
-                    <div>
-                      <Label className="text-sm font-bold text-white">Auto-Generate Numbers</Label>
-                      <p className="text-xs text-dark-muted">Automatically increment sequential invoice numbers</p>
-                    </div>
-                    <Switch
-                      checked={settings.autoGenerateNumbers}
-                      onCheckedChange={(checked) => handleInputChange('autoGenerateNumbers', checked)}
-                    />
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
+                  <div>
+                    <Label className="text-xs font-semibold text-white">Auto-Generate Numbers</Label>
+                    <p className="text-[11px] text-zinc-400">Increment sequential invoice numbers</p>
                   </div>
+                  <Switch
+                    checked={settings.autoGenerateNumbers}
+                    onCheckedChange={(checked) => handleInputChange('autoGenerateNumbers', checked)}
+                  />
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="defaultTerms" className="text-sm font-bold text-dark-muted">Default Terms & Conditions</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="defaultTerms" className="text-zinc-400 text-xs">Default Terms &amp; Conditions</Label>
                 <Textarea
                   id="defaultTerms"
                   value={settings.defaultTerms}
                   onChange={(e) => handleInputChange('defaultTerms', e.target.value)}
                   rows={3}
-                  className="text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                  className="text-white bg-zinc-900 border-zinc-800 text-sm resize-none"
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="defaultNotes" className="text-sm font-bold text-dark-muted">Default Invoice Notes / Thank You Message</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="defaultNotes" className="text-zinc-400 text-xs">Default Invoice Notes</Label>
                 <Textarea
                   id="defaultNotes"
                   value={settings.defaultNotes}
                   onChange={(e) => handleInputChange('defaultNotes', e.target.value)}
                   rows={2}
-                  className="text-white bg-[#1f1f1f] border-[#4d4d4d]"
+                  className="text-white bg-zinc-900 border-zinc-800 text-sm resize-none"
                 />
               </div>
             </CardContent>
@@ -640,125 +667,124 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* Notifications Tab */}
-        <TabsContent value="notifications" className="space-y-6">
-          <Card className="card-dark-mist border-[#4d4d4d]">
-            <CardHeader>
+        <TabsContent value="notifications" className="space-y-6 mt-0">
+          <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#1ed760]/10 border border-[#1ed760]/20">
-                  <Mail className="w-5 h-5 text-[#1ed760]" />
-                </div>
+                <MacIcon icon={Mail} tint="amber" size="md" />
                 <div>
-                  <CardTitle className="text-white">Email Dispatch & Automated Reminders</CardTitle>
-                  <CardDescription className="text-dark-muted">
-                    Configure automated email delivery and client reminder triggers
+                  <CardTitle className="text-white text-base font-semibold">Email &amp; Automated Reminders</CardTitle>
+                  <CardDescription className="text-zinc-400 text-xs mt-0.5">
+                    Configure email dispatch and client reminder schedules
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="p-4 rounded-xl bg-[#1f1f1f] border border-white/5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label className="text-sm font-bold text-white">Email Delivery Notifications</Label>
-                    <p className="text-xs text-dark-muted">Automatically dispatch invoice emails to clients when issued</p>
-                  </div>
-                  <Switch
-                    checked={settings.emailNotifications}
-                    onCheckedChange={(checked) => handleInputChange('emailNotifications', checked)}
-                  />
+            <CardContent className="space-y-4">
+              <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex items-center justify-between gap-4">
+                <div>
+                  <Label className="text-sm font-medium text-white">Email Delivery Notifications</Label>
+                  <p className="text-xs text-zinc-400 mt-0.5">Automatically dispatch invoice emails to clients when issued</p>
                 </div>
+                <Switch
+                  checked={settings.emailNotifications}
+                  onCheckedChange={(checked) => handleInputChange('emailNotifications', checked)}
+                />
               </div>
 
-              <Separator className="bg-[#4d4d4d]" />
-
-              <div className="p-4 rounded-xl bg-[#1f1f1f] border border-white/5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label className="text-sm font-bold text-white">Automated Payment Reminders</Label>
-                    <p className="text-xs text-dark-muted">Send automated email reminders before and after due dates</p>
-                  </div>
-                  <Switch
-                    checked={settings.reminderEmails}
-                    onCheckedChange={(checked) => handleInputChange('reminderEmails', checked)}
-                  />
+              <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex items-center justify-between gap-4">
+                <div>
+                  <Label className="text-sm font-medium text-white">Automated Payment Reminders</Label>
+                  <p className="text-xs text-zinc-400 mt-0.5">Send automated email reminders before and after due dates</p>
                 </div>
+                <Switch
+                  checked={settings.reminderEmails}
+                  onCheckedChange={(checked) => handleInputChange('reminderEmails', checked)}
+                />
               </div>
 
               {settings.reminderEmails && (
-                <div className="space-y-2 p-4 rounded-xl bg-[#1f1f1f] border border-white/5">
-                  <Label htmlFor="reminderDays" className="text-sm font-bold text-dark-muted">Reminder Threshold (Days Before Due Date)</Label>
+                <div className="space-y-1.5 p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/80">
+                  <Label htmlFor="reminderDays" className="text-zinc-300 text-xs font-medium">
+                    Reminder Threshold (Days Before Due Date)
+                  </Label>
                   <Input
                     id="reminderDays"
                     type="number"
+                    inputMode="numeric"
+                    onWheel={(e) => e.currentTarget.blur()}
                     value={settings.reminderDays}
-                    onChange={(e) => handleInputChange('reminderDays', parseInt(e.target.value) || 7)}
-                    className="h-12 text-white bg-[#141414] border-[#4d4d4d]"
+                    onChange={(e) => handleInputChange('reminderDays', parseInt(e.target.value, 10) || 7)}
+                    className="h-10 text-white bg-zinc-950 border-zinc-800 text-sm max-w-[180px] tabular-nums"
                   />
-                  <p className="text-xs text-dark-muted">Send payment reminder exactly this many days before the due date</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Send payment reminder this many days before the invoice due date
+                  </p>
                 </div>
               )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* AI Settings Tab */}
-        <TabsContent value="ai" className="space-y-6">
-          <Card className="card-dark-mist border-[#4d4d4d]">
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#1ed760]/10 border border-[#1ed760]/20">
-                  <Sparkles className="w-5 h-5 text-[#1ed760]" />
+        {/* AI & BYOK Tab */}
+        <TabsContent value="ai" className="space-y-6 mt-0">
+          <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <MacIcon icon={Sparkles} tint="purple" size="md" />
+                  <div>
+                    <CardTitle className="text-white text-base font-semibold">
+                      Bring Your Own Key (BYOK) AI
+                    </CardTitle>
+                    <CardDescription className="text-zinc-400 text-xs mt-0.5">
+                      Power invoice drafting, receipt OCR, and text enhancement with your own provider key
+                    </CardDescription>
+                  </div>
                 </div>
-                <div>
-                  <CardTitle className="text-white">Bring Your Own Key (BYOK) AI Integration</CardTitle>
-                  <CardDescription className="text-dark-muted">
-                    Configure your AI provider API Key to power invoice generation, item suggestions, and cash flow analysis
-                  </CardDescription>
-                </div>
+                <Badge className="bg-zinc-900 text-zinc-300 border border-zinc-800 text-[11px] font-medium">
+                  {settings.aiApiKey ? 'Key Configured' : 'No Key Set'}
+                </Badge>
               </div>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="aiProvider" className="text-sm font-bold text-dark-muted">AI Provider</Label>
-                <select
-                  id="aiProvider"
+            <CardContent className="space-y-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="aiProvider" className="text-zinc-400 text-xs">AI Provider</Label>
+                <Select
                   value={settings.aiProvider}
-                  onChange={(e) => {
-                    const p = e.target.value;
-                    let defaultModel = 'gemini-2.0-flash';
-                    if (p === 'openai') defaultModel = 'gpt-4o-mini';
-                    else if (p === 'claude') defaultModel = 'claude-3-5-sonnet-20241022';
-                    else if (p === 'groq') defaultModel = 'llama-3.3-70b-versatile';
-                    else if (p === 'openrouter') defaultModel = 'google/gemini-2.5-flash';
-                    else if (p === 'deepseek') defaultModel = 'deepseek-chat';
-                    else if (p === 'custom') defaultModel = 'model-name';
-
-                    setSettings(prev => ({
+                  onValueChange={(p) => {
+                    const defaults = PROVIDER_DEFAULTS[p] || PROVIDER_DEFAULTS.gemini;
+                    setSettings((prev) => ({
                       ...prev,
                       aiProvider: p,
-                      aiModel: defaultModel
+                      aiModel: defaults.model,
+                      aiBaseUrl: '',
                     }));
                   }}
-                  className="w-full h-12 px-3 text-white bg-[#1f1f1f] border border-[#4d4d4d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#1ed760]"
                 >
-                  <option value="gemini">Google Gemini (Recommended - Free Tier)</option>
-                  <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                  <option value="claude">Anthropic Claude (Claude 3.5 Sonnet / Haiku)</option>
-                  <option value="groq">Groq Cloud (Ultra Fast - Llama 3.3 / Mixtral)</option>
-                  <option value="openrouter">OpenRouter (Access 200+ AI Models)</option>
-                  <option value="deepseek">DeepSeek (DeepSeek V3 / R1)</option>
-                  <option value="custom">Custom / Local OpenAI Spec (Ollama, vLLM, LM Studio)</option>
-                </select>
+                  <SelectTrigger id="aiProvider" className="h-10 bg-zinc-900 border-zinc-800 text-white text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectItem value="gemini">Google Gemini (Recommended)</SelectItem>
+                    <SelectItem value="openai">OpenAI (GPT-4o / GPT-4o-mini)</SelectItem>
+                    <SelectItem value="claude">Anthropic Claude (Claude 3.5 Sonnet)</SelectItem>
+                    <SelectItem value="groq">Groq Cloud (Llama 3.3)</SelectItem>
+                    <SelectItem value="openrouter">OpenRouter (200+ Models)</SelectItem>
+                    <SelectItem value="deepseek">DeepSeek (V3 / R1)</SelectItem>
+                    <SelectItem value="custom">Custom OpenAI-Compatible (Ollama, vLLM)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="aiApiKey" className="text-sm font-bold text-dark-muted">API Key</Label>
+                  <Label htmlFor="aiApiKey" className="text-zinc-400 text-xs">API Key</Label>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-xs text-dark-muted hover:text-white"
+                    className="h-7 px-2 text-xs text-zinc-400 hover:text-white"
                     onClick={() => setShowApiKey(!showApiKey)}
                   >
                     {showApiKey ? (
@@ -774,36 +800,31 @@ export default function SettingsPage() {
                     )}
                   </Button>
                 </div>
-                <div className="relative">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Input
                     id="aiApiKey"
                     type={showApiKey ? 'text' : 'password'}
                     value={settings.aiApiKey}
                     onChange={(e) => handleInputChange('aiApiKey', e.target.value)}
-                    className="h-12 text-white font-mono bg-[#1f1f1f] border-[#4d4d4d] pr-28"
-                    placeholder={
-                      settings.aiProvider === 'gemini' ? 'AIzaSy...' :
-                      settings.aiProvider === 'claude' ? 'sk-ant-...' :
-                      settings.aiProvider === 'groq' ? 'gsk_...' :
-                      settings.aiProvider === 'openrouter' ? 'sk-or-v1-...' :
-                      settings.aiProvider === 'deepseek' ? 'sk-...' : 'sk-...'
-                    }
+                    className="h-10 text-white font-mono bg-zinc-900 border-zinc-800 text-sm flex-1"
+                    placeholder={activeProviderDefaults.placeholder}
                   />
                   <Button
                     type="button"
+                    variant="outline"
                     onClick={handleTestAiKey}
                     disabled={testingAi}
-                    className="absolute right-1.5 top-1.5 h-9 text-xs font-bold bg-[#282828] hover:bg-[#333] text-[#1ed760] border border-[#1ed760]/30"
+                    className="h-10 px-4 text-xs font-medium border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 shrink-0"
                   >
                     {testingAi ? (
                       <>
-                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
                         Testing...
                       </>
                     ) : (
                       <>
-                        <Zap className="w-3 h-3 mr-1" />
-                        Test Key
+                        <Zap className="w-3.5 h-3.5 mr-1.5" />
+                        Test Connection
                       </>
                     )}
                   </Button>
@@ -811,47 +832,33 @@ export default function SettingsPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="aiModel" className="text-sm font-bold text-dark-muted">Model Name</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="aiModel" className="text-zinc-400 text-xs">Model Name</Label>
                   <Input
                     id="aiModel"
                     value={settings.aiModel}
                     onChange={(e) => handleInputChange('aiModel', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
-                    placeholder={
-                      settings.aiProvider === 'gemini' ? 'gemini-2.0-flash' :
-                      settings.aiProvider === 'openai' ? 'gpt-4o-mini' :
-                      settings.aiProvider === 'claude' ? 'claude-3-5-sonnet-20241022' :
-                      settings.aiProvider === 'groq' ? 'llama-3.3-70b-versatile' :
-                      settings.aiProvider === 'openrouter' ? 'google/gemini-2.5-flash' :
-                      settings.aiProvider === 'deepseek' ? 'deepseek-chat' : 'custom-model'
-                    }
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm font-mono"
+                    placeholder={activeProviderDefaults.model}
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="aiBaseUrl" className="text-sm font-bold text-dark-muted">
-                    Custom Base URL <span className="text-xs font-normal text-gray-500">(Optional)</span>
+                <div className="space-y-1.5">
+                  <Label htmlFor="aiBaseUrl" className="text-zinc-400 text-xs">
+                    Custom Base URL <span className="text-zinc-500">(Optional)</span>
                   </Label>
                   <Input
                     id="aiBaseUrl"
                     value={settings.aiBaseUrl}
                     onChange={(e) => handleInputChange('aiBaseUrl', e.target.value)}
-                    className="h-12 text-white bg-[#1f1f1f] border-[#4d4d4d]"
-                    placeholder={
-                      settings.aiProvider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/models' :
-                      settings.aiProvider === 'openai' ? 'https://api.openai.com/v1' :
-                      settings.aiProvider === 'claude' ? 'https://api.anthropic.com/v1' :
-                      settings.aiProvider === 'groq' ? 'https://api.groq.com/openai/v1' :
-                      settings.aiProvider === 'openrouter' ? 'https://openrouter.ai/api/v1' :
-                      settings.aiProvider === 'deepseek' ? 'https://api.deepseek.com/v1' :
-                      'http://localhost:11434/v1'
-                    }
+                    className="h-10 text-white bg-zinc-900 border-zinc-800 text-sm font-mono"
+                    placeholder={activeProviderDefaults.baseUrl}
                   />
                 </div>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
+        </div>
       </Tabs>
     </div>
   );

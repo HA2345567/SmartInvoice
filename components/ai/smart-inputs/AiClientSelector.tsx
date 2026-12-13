@@ -89,7 +89,7 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
     return (
         <div className={cn("relative z-20", className)} ref={containerRef}>
             <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-green-500 pointer-events-none">
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
                     {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 </div>
                 <Input
@@ -101,8 +101,8 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                     onFocus={() => setIsOpen(true)}
                     placeholder="Type client name..."
                     className={cn(
-                        "pl-10 input-green transition-all duration-300",
-                        isOpen && value.length > 0 ? "ring-2 ring-green-500/50 bg-black/60 rounded-b-none border-b-0" : "bg-black/40"
+                        "pl-10 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-500 h-9 text-xs transition-all duration-200",
+                        isOpen && value.length > 0 ? "ring-1 ring-zinc-600 rounded-b-none border-b-0" : ""
                     )}
                 />
             </div>
@@ -113,15 +113,15 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                         initial={{ opacity: 0, y: -5 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -5 }}
-                        className="absolute top-full left-0 w-full bg-black/95 backdrop-blur-xl border border-green-500/30 border-t-0 rounded-b-xl shadow-2xl overflow-hidden z-50"
+                        className="absolute top-full left-0 w-full bg-zinc-950 backdrop-blur-xl border border-zinc-800 border-t-0 rounded-b-xl shadow-2xl overflow-hidden z-50"
                     >
                         {isSearching ? (
-                            <div className="p-3 text-center text-xs text-green-400/50">
+                            <div className="p-3 text-center text-xs text-zinc-400">
                                 <span className="animate-pulse">AI Matching...</span>
                             </div>
                         ) : suggestions.length > 0 ? (
                             <div className="py-0">
-                                <div className="px-3 py-1.5 text-[10px] font-bold text-green-600 uppercase tracking-widest bg-green-900/10 flex justify-between items-center">
+                                <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase tracking-widest bg-zinc-900/70 flex justify-between items-center">
                                     <span>AI Suggestions</span>
                                     <Sparkles className="w-3 h-3" />
                                 </div>
@@ -129,11 +129,11 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                                     <div
                                         key={client.id}
                                         onClick={() => handleSelect(client)}
-                                        className="px-4 py-3 hover:bg-green-500/20 cursor-pointer transition-all border-l-2 border-transparent hover:border-green-500 group flex justify-between items-center"
+                                        className="px-4 py-3 hover:bg-zinc-900 cursor-pointer transition-all border-l-2 border-transparent hover:border-white group flex justify-between items-center"
                                     >
                                         <div>
-                                            <p className="text-sm text-gray-200 group-hover:text-white font-medium">{client.name}</p>
-                                            <div className="flex gap-2 text-xs text-gray-500">
+                                            <p className="text-sm text-zinc-200 group-hover:text-white font-medium">{client.name}</p>
+                                            <div className="flex gap-2 text-xs text-zinc-500">
                                                 <span>{client.email}</span>
                                                 {client.company && <span>• {client.company}</span>}
                                             </div>
@@ -141,7 +141,7 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
 
                                         <Badge variant="outline" className={cn(
                                             "ml-2 border-none h-5 text-[10px]",
-                                            client.confidence > 80 ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-500"
+                                            client.confidence > 80 ? "bg-zinc-800 text-zinc-200" : "bg-amber-500/20 text-amber-400"
                                         )}>
                                             {client.confidence}%
                                         </Badge>
@@ -149,11 +149,10 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                                 ))}
                             </div>
                         ) : (
-                            // Only show "No match" if we're done searching and truly found nothing
                             !isSearching && (
                                 <div className="p-3 text-center cursor-default">
-                                    <p className="text-xs text-gray-500">No registered clients match.</p>
-                                    <div className="mt-2 text-xs text-green-400 flex items-center justify-center gap-1">
+                                    <p className="text-xs text-zinc-500">No registered clients match.</p>
+                                    <div className="mt-2 text-xs text-zinc-300 flex items-center justify-center gap-1">
                                         <Plus className="w-3 h-3" /> New client will be created
                                     </div>
                                 </div>

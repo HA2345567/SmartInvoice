@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sparkles, Globe, Receipt, Clock, Wallet, FileSpreadsheet } from 'lucide-react';
+import { Sparkles, Globe, Clock } from 'lucide-react';
+import { MacIcon } from '@/components/ui/mac-icon';
 
 interface SpecializedFieldsProps {
     invoiceType: string;
@@ -22,13 +23,19 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
     };
 
     return (
-        <Card className="card-green-mist animate-slide-in border-blue-500/30">
-            <CardHeader>
-                <CardTitle className="text-white flex items-center text-lg">
-                    <Sparkles className="w-5 h-5 mr-2 text-blue-400" />
-                    Specialized {invoiceType.replace('-', ' ')} Details
-                </CardTitle>
-                <CardDescription className="text-green-muted text-xs">Extra details required for this invoice type</CardDescription>
+        <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
+            <CardHeader className="pb-3">
+                <div className="flex items-center gap-2.5">
+                    <MacIcon icon={Sparkles} tint="blue" size="sm" />
+                    <div>
+                        <CardTitle className="text-white text-sm font-semibold capitalize">
+                            {invoiceType.replace('-', ' ')} Details
+                        </CardTitle>
+                        <CardDescription className="text-zinc-400 text-xs mt-0.5">
+                            Extra compliance &amp; billing fields for this format
+                        </CardDescription>
+                    </div>
+                </div>
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
                 {/* Proforma */}
@@ -40,7 +47,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.validityPeriod}
                                 onChange={(e) => updateField('validityPeriod', e.target.value)}
                                 placeholder="e.g. 30 Days"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2 text-sm">
@@ -49,7 +56,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.estimatedDelivery}
                                 onChange={(e) => updateField('estimatedDelivery', e.target.value)}
                                 placeholder="e.g. 2 weeks after order"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="flex items-center space-x-2 pt-2">
@@ -57,7 +64,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 checked={invoiceData.notForPaymentNote}
                                 onCheckedChange={(checked) => updateField('notForPaymentNote', checked)}
                             />
-                            <Label className="text-white text-xs cursor-pointer">Show "Not for Payment" note</Label>
+                            <Label className="text-white text-xs cursor-pointer">Show &ldquo;Not for Payment&rdquo; note</Label>
                         </div>
                     </div>
                 )}
@@ -71,7 +78,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.projectName}
                                 onChange={(e) => updateField('projectName', e.target.value)}
                                 placeholder="Project Omega"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2 text-sm">
@@ -80,7 +87,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.milestoneDescription}
                                 onChange={(e) => updateField('milestoneDescription', e.target.value)}
                                 placeholder="Initial Design Handoff"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2 text-sm">
@@ -89,7 +96,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 type="number"
                                 value={invoiceData.percentComplete}
                                 onChange={(e) => updateField('percentComplete', parseFloat(e.target.value) || 0)}
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                     </div>
@@ -104,10 +111,10 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.billingCycle}
                                 onValueChange={(val) => updateField('billingCycle', val)}
                             >
-                                <SelectTrigger className="input-green">
+                                <SelectTrigger className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs">
                                     <SelectValue placeholder="Select cycle" />
                                 </SelectTrigger>
-                                <SelectContent className="bg-green-900 border-green-500/30">
+                                <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
                                     <SelectItem value="monthly">Monthly</SelectItem>
                                     <SelectItem value="quarterly">Quarterly</SelectItem>
                                     <SelectItem value="annually">Annually</SelectItem>
@@ -120,7 +127,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 type="date"
                                 value={invoiceData.nextBillingDate}
                                 onChange={(e) => updateField('nextBillingDate', e.target.value)}
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                     </div>
@@ -135,7 +142,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.originalInvoiceNumber}
                                 onChange={(e) => updateField('originalInvoiceNumber', e.target.value)}
                                 placeholder="INV-2024-001"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2 text-sm">
@@ -144,7 +151,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.creditReason}
                                 onChange={(e) => updateField('creditReason', e.target.value)}
                                 placeholder="Return of damaged goods"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                     </div>
@@ -159,7 +166,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.hsCode}
                                 onChange={(e) => updateField('hsCode', e.target.value)}
                                 placeholder="8471.30.0000"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2">
@@ -168,7 +175,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.countryOfOrigin}
                                 onChange={(e) => updateField('countryOfOrigin', e.target.value)}
                                 placeholder="United States"
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2">
@@ -177,10 +184,10 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 value={invoiceData.shippingTerms}
                                 onValueChange={(val) => updateField('shippingTerms', val)}
                             >
-                                <SelectTrigger className="input-green">
+                                <SelectTrigger className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs">
                                     <SelectValue placeholder="FOB, CIF, EXW..." />
                                 </SelectTrigger>
-                                <SelectContent className="bg-green-900 border-green-500/30">
+                                <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
                                     <SelectItem value="FOB">FOB - Free On Board</SelectItem>
                                     <SelectItem value="CIF">CIF - Cost, Insurance, and Freight</SelectItem>
                                     <SelectItem value="EXW">EXW - Ex Works</SelectItem>
@@ -199,7 +206,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                             <Input
                                 value={invoiceData.consultantName}
                                 onChange={(e) => updateField('consultantName', e.target.value)}
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                         <div className="space-y-2">
@@ -208,7 +215,7 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 type="number"
                                 value={invoiceData.hourlyRate}
                                 onChange={(e) => updateField('hourlyRate', parseFloat(e.target.value) || 0)}
-                                className="input-green"
+                                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
                     </div>

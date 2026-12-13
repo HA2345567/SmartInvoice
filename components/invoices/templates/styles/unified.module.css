@@ -1,0 +1,56 @@
+.canvas {
+  width: 100%;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  min-height: 297mm;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table thead {
+  display: table-header-group;
+}
+
+.table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.totalsBlock {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.detailsCard {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  .canvas {
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .sheet {
+    max-width: 100% !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}

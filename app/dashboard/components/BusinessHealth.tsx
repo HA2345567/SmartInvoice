@@ -11,7 +11,7 @@ interface BusinessHealthProps {
 
 export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProps) => {
   const getHealthColor = (s: number) => {
-    if (s >= 80) return '#1ed760';
+    if (s >= 80) return '#d4d4d8';
     if (s >= 60) return '#f59e0b';
     return '#ef4444';
   };
@@ -35,16 +35,16 @@ export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProp
 
   if (loading) {
     return (
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
         <CardHeader className="pb-2">
-          <CardTitle className="text-white flex items-center text-sm font-bold">
-            <Heart className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
+          <CardTitle className="text-zinc-200 flex items-center text-xs font-medium">
+            <Heart className="w-3.5 h-3.5 mr-2 text-zinc-400" />
             Business Health
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center h-24">
-            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: '#1ed760', borderTopColor: 'transparent' }} />
+            <div className="w-5 h-5 border-2 border-zinc-700 border-t-zinc-200 rounded-full animate-spin" />
           </div>
         </CardContent>
       </Card>
@@ -52,10 +52,10 @@ export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProp
   }
 
   return (
-    <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+    <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
       <CardHeader className="pb-2">
-        <CardTitle className="text-white flex items-center text-sm font-bold">
-          <Heart className="w-4 h-4 mr-2" style={{ color }} />
+        <CardTitle className="text-zinc-400 flex items-center text-xs font-medium">
+          <Heart className="w-3.5 h-3.5 mr-2" style={{ color }} />
           Business Health
         </CardTitle>
       </CardHeader>
@@ -63,7 +63,7 @@ export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProp
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="text-4xl font-bold text-white">{score}</div>
-            <div className="text-xs" style={{ color: '#b3b3b3' }}>out of 100</div>
+            <div className="text-xs" style={{ color: '#939ea9' }}>out of 100</div>
           </div>
           <div className="text-right">
             <div className="flex items-center gap-1 justify-end" style={{ color }}>
@@ -74,7 +74,7 @@ export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProp
         </div>
 
         {/* Progress bar */}
-        <div className="w-full h-2 rounded-full" style={{ background: '#1f1f1f' }}>
+        <div className="w-full h-2 rounded-full" style={{ background: '#1f2024' }}>
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{ width: `${score}%`, background: color }}
@@ -83,17 +83,17 @@ export const BusinessHealth = React.memo(({ score, loading }: BusinessHealthProp
 
         {/* Score breakdown */}
         <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
-          <div className="text-center p-2 rounded" style={{ background: '#1f1f1f' }}>
+          <div className="text-center p-2 rounded" style={{ background: '#1f2024' }}>
             <div className="font-bold text-white">{score >= 80 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D'}</div>
-            <div style={{ color: '#b3b3b3' }}>Grade</div>
+            <div style={{ color: '#939ea9' }}>Grade</div>
           </div>
-          <div className="text-center p-2 rounded" style={{ background: '#1f1f1f' }}>
+          <div className="text-center p-2 rounded" style={{ background: '#1f2024' }}>
             <div className="font-bold text-white">{score >= 60 ? 'Stable' : 'At Risk'}</div>
-            <div style={{ color: '#b3b3b3' }}>Status</div>
+            <div style={{ color: '#939ea9' }}>Status</div>
           </div>
-          <div className="text-center p-2 rounded" style={{ background: '#1f1f1f' }}>
+          <div className="text-center p-2 rounded" style={{ background: '#1f2024' }}>
             <div className="font-bold text-white">{score >= 70 ? 'Low' : 'High'}</div>
-            <div style={{ color: '#b3b3b3' }}>Risk</div>
+            <div style={{ color: '#939ea9' }}>Risk</div>
           </div>
         </div>
       </CardContent>

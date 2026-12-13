@@ -118,16 +118,16 @@ export function FeedbackWidget() {
       <div className="fixed bottom-6 right-6 z-50">
         <Button
           onClick={() => setIsOpen(true)}
-          className="h-14 w-14 rounded-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 shadow-lg green-glow group"
+          className="h-14 w-14 rounded-full border border-white/[0.08] bg-[#171717] text-zinc-200 shadow-xl shadow-black/30 transition hover:bg-[#222] group"
           size="sm"
         >
-          <MessageSquare className="w-6 h-6 text-black group-hover:scale-110 transition-transform duration-200" />
+          <MessageSquare className="w-5 h-5 text-zinc-300 group-hover:scale-105 transition-transform duration-200" />
         </Button>
       </div>
 
       {/* Feedback Dialog */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-[600px] bg-green-900/95 border-green-500/30 backdrop-blur-sm max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[600px] rounded-[22px] bg-[#151515] border-white/[0.08] backdrop-blur-sm max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-white flex items-center text-xl">
               <Heart className="w-6 h-6 mr-3 text-green-primary" />
@@ -266,7 +266,7 @@ export function FeedbackWidget() {
                 className="input-green"
               />
               <p className="text-xs text-green-muted">
-                Leave your email if you'd like us to follow up on your feedback
+                Leave your email if you&apos;d like us to follow up on your feedback
               </p>
             </div>
 

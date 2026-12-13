@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,10 +18,10 @@ export const PendingInvoices = React.memo(({
   getDaysOverdue
 }: PendingInvoicesProps) => {
   return (
-    <Card className="card-dark-mist">
+    <Card className="linear-card">
       <CardHeader>
         <CardTitle className="text-white">Pending Invoices</CardTitle>
-        <CardDescription className="text-dark-muted">Invoices that are due or overdue.</CardDescription>
+        <CardDescription className="text-[#939ea9]">Invoices that are due or overdue.</CardDescription>
       </CardHeader>
       <CardContent>
         {pendingInvoices.length > 0 ? (
@@ -40,7 +40,7 @@ export const PendingInvoices = React.memo(({
                     <p className="text-sm font-medium text-white truncate">
                       {invoice.clientName || 'No Client'}
                     </p>
-                    <p className="text-sm text-dark-muted truncate">
+                    <p className="text-sm text-[#939ea9] truncate">
                       Due {safeFormatDate(invoice.dueDate)}
                       {invoice.status === 'overdue' && ` (${getDaysOverdue(invoice.dueDate)} days overdue)`}
                     </p>
@@ -56,7 +56,7 @@ export const PendingInvoices = React.memo(({
           <div className="text-center py-8">
             <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
             <h3 className="mt-2 text-sm font-medium text-white">All caught up!</h3>
-            <p className="mt-1 text-sm text-dark-muted">You have no pending or overdue invoices.</p>
+            <p className="mt-1 text-sm text-[#939ea9]">You have no pending or overdue invoices.</p>
           </div>
         )}
       </CardContent>

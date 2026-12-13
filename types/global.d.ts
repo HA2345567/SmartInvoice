@@ -10,6 +10,7 @@ declare module 'recharts' {
   export const Tooltip: any;
   export const ReferenceLine: any;
   export const BarChart: any;
+  export const ComposedChart: any;
   export const Bar: any;
   export const Legend: any;
   export const PieChart: any;

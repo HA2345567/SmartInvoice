@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ import {
     FileText, Home, Plus, Users, Settings, LogOut, X,
     BarChart3, Download, Sparkles, FileDown, Bell, Zap, Receipt
 } from 'lucide-react';
+import { MacIcon } from '@/components/ui/mac-icon';
 
 interface SidebarProps {
     user: any;
@@ -35,14 +36,14 @@ export const Sidebar = React.memo(({
     return (
         <div className={`sidebar-responsive sidebar-dark ${sidebarOpen ? 'open' : ''}`}>
             {/* Sidebar Header */}
-            <div className="flex items-center justify-between h-16 px-4 sm:px-5 border-b border-white/10 flex-shrink-0">
+            <div className="flex items-center justify-between h-16 px-4 sm:px-5 border-b border-dashboard-border flex-shrink-0">
                 <Link href="/dashboard" className="flex items-center">
                     <Logo variant="full" size="md" />
                 </Link>
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="lg:hidden text-dark-muted hover:text-dark-primary p-1"
+                    className="lg:hidden text-[#939ea9] hover:text-dark-primary p-1"
                     onClick={() => setSidebarOpen(false)}
                 >
                     <X className="w-5 h-5" />
@@ -64,7 +65,7 @@ export const Sidebar = React.memo(({
                                         }`}
                                     onClick={() => setSidebarOpen(false)}
                                 >
-                                    <Icon className="w-4 h-4 sm:w-5 sm:h-5 mr-2 sm:mr-3 flex-shrink-0" />
+                                    <MacIcon icon={Icon} tint={isActive ? 'green' : 'slate'} size="sm" className="mr-2 sm:mr-3 flex-shrink-0" />
                                     <span className="truncate">{item.name}</span>
                                     {item.badge && (
                                         <div className="ml-auto">
@@ -80,7 +81,7 @@ export const Sidebar = React.memo(({
                     </div>
 
                     {/* Smart Features Section */}
-                    <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-white/10">
+                    <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-dashboard-border">
                         <h3 className="text-xs sm:text-sm font-semibold text-dark-primary mb-2 sm:mb-3 px-3 sm:px-4 flex items-center">
                             <Sparkles className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                             <span className="hidden sm:inline">Smart Features</span>
@@ -92,20 +93,20 @@ export const Sidebar = React.memo(({
                                     <Zap className="w-3 h-3 sm:w-4 sm:h-4 text-dark-primary flex-shrink-0" />
                                     <span className="text-xs sm:text-sm font-medium text-white truncate">AI Auto-Suggestions</span>
                                 </div>
-                                <p className="text-xs text-dark-muted hidden sm:block">Smart line items and client data auto-fill</p>
+                                <p className="text-xs text-[#939ea9] hidden sm:block">Smart line items and client data auto-fill</p>
                             </div>
                             <div className="px-3 sm:px-4 py-2 sm:py-3 bg-green-500/10 rounded-lg border border-green-500/20">
                                 <div className="flex items-center space-x-2 mb-1 sm:mb-2">
                                     <Bell className="w-3 h-3 sm:w-4 sm:h-4 text-dark-primary flex-shrink-0" />
                                     <span className="text-xs sm:text-sm font-medium text-white truncate">Smart Reminders</span>
                                 </div>
-                                <p className="text-xs text-dark-muted hidden sm:block">Automated overdue invoice reminders</p>
+                                <p className="text-xs text-[#939ea9] hidden sm:block">Automated overdue invoice reminders</p>
                             </div>
                         </div>
                     </div>
 
                     {/* Export Section */}
-                    <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-white/10">
+                    <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-dashboard-border">
                         <h3 className="text-xs sm:text-sm font-semibold text-dark-primary mb-2 sm:mb-3 px-3 sm:px-4">Export Data</h3>
                         <div className="space-y-1 sm:space-y-2">
                             <Button
@@ -131,23 +132,23 @@ export const Sidebar = React.memo(({
                 </nav>
 
                 {/* User Profile Section - Fixed at bottom */}
-                <div className="border-t border-white/10 p-3 sm:p-4 flex-shrink-0">
+                <div className="border-t border-dashboard-border p-3 sm:p-4 flex-shrink-0">
                     <div className="flex items-center space-x-2 sm:space-x-3 mb-3 sm:mb-4">
                         <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-green-400/20 to-green-600/20 rounded-full flex items-center justify-center text-dark-primary font-semibold border border-green-500/30 flex-shrink-0">
                             {(user?.name || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-xs sm:text-sm font-medium text-white truncate">{user?.name || 'User'}</p>
-                            <p className="text-xs text-dark-muted truncate">{user?.email || ''}</p>
+                            <p className="text-xs text-[#939ea9] truncate">{user?.email || ''}</p>
                             {user?.company && (
-                                <p className="text-xs text-dark-muted/70 truncate hidden sm:block">{user.company}</p>
+                                <p className="text-xs text-[#939ea9]/70 truncate hidden sm:block">{user.company}</p>
                             )}
                         </div>
                     </div>
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="w-full justify-start text-dark-muted hover:text-red-400 hover:bg-red-500/10 text-xs sm:text-sm h-auto py-2"
+                        className="w-full justify-start text-[#939ea9] hover:text-red-400 hover:bg-red-500/10 text-xs sm:text-sm h-auto py-2"
                         onClick={logout}
                     >
                         <LogOut className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
