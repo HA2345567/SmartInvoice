@@ -75,21 +75,22 @@ export default function AgentPage() {
                     },
                     body: JSON.stringify(action)
                 });
-                if (!response.ok) {
-                    throw new Error('Failed to execute follow-up');
+                const resData = await response.json().catch(() => ({}));
+                if (!response.ok || !resData?.success) {
+                    throw new Error(resData?.details || resData?.error || `Failed to execute follow-up for #${action.invoiceNumber}`);
                 }
                 count++;
+                setExecutedCount(prev => prev + 1);
+                setActions(prev => prev.filter(a => a.invoiceId !== action.invoiceId));
             }
-            setExecutedCount(prev => prev + count);
-            setActions([]); // Clear list after execution
             toast({
                 title: "AI Agent Finished",
                 description: `Successfully processed ${count} smart follow-ups.`,
             });
-        } catch (error) {
+        } catch (error: any) {
             toast({
                 title: "Execution Error",
-                description: "Something went wrong while processing actions.",
+                description: error?.message || "Something went wrong while processing actions.",
                 variant: "destructive"
             });
         } finally {
@@ -107,7 +108,7 @@ export default function AgentPage() {
     };
 
     return (
-        <div className="space-y-8 animate-fade-in pb-20">
+        <div className="workspace-page min-w-0 space-y-6 animate-fade-in pb-12">
             {/* Header Section */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                 <div>
@@ -138,7 +139,7 @@ export default function AgentPage() {
                 {/* Left Column: Status & Stats */}
                 <div className="lg:col-span-1 space-y-6">
                     {/* Agent Status Card */}
-                    <Card className="card-green-mist overflow-hidden relative group">
+                    <Card className="linear-card overflow-hidden relative group">
                         <div className="absolute top-0 right-0 p-4 opacity-5">
                             <Bot className="w-32 h-32 text-green-500" />
                         </div>
@@ -174,7 +175,7 @@ export default function AgentPage() {
                                 <p className="flex items-start gap-3">
                                     <Sparkles className="w-5 h-5 text-green-400 mt-0.5 shrink-0" />
                                     <span className="text-gray-300 italic">
-                                        "I've scanned your portfolio. There are <span className="text-white font-bold">{actions.length}</span> overdue items requiring immediate intervention."
+                                        &ldquo;I&apos;ve scanned your portfolio. There are <span className="text-white font-bold">{actions.length}</span> overdue items requiring immediate intervention.&rdquo;
                                     </span>
                                 </p>
                             </div>
@@ -182,7 +183,7 @@ export default function AgentPage() {
                     </Card>
 
                     {/* How It Works */}
-                    <Card className="card-green-mist">
+                    <Card className="linear-card">
                         <CardHeader>
                             <CardTitle className="text-white text-lg">Logic Flow</CardTitle>
                         </CardHeader>
@@ -194,7 +195,7 @@ export default function AgentPage() {
                                 { step: 4, text: "Execute sending upon approval", icon: Send }
                             ].map((item, i) => (
                                 <div key={i} className="flex items-center gap-4 group">
-                                    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-green-400 border border-white/10 group-hover:border-green-500/50 group-hover:bg-green-500/10 transition-all">
+                                    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-green-400 border border-dashboard-border group-hover:border-green-500/50 group-hover:bg-green-500/10 transition-all">
                                         <item.icon className="w-4 h-4" />
                                     </div>
                                     <p className="text-sm text-gray-400 group-hover:text-white transition-colors">{item.text}</p>
@@ -209,7 +210,7 @@ export default function AgentPage() {
                     <div className="flex items-center justify-between p-1">
                         <h2 className="text-xl font-semibold text-white flex items-center gap-2">
                             Pending Actions
-                            <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs text-white border border-white/10">{actions.length}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs text-white border border-dashboard-border">{actions.length}</span>
                         </h2>
                         <AnimatePresence>
                             {actions.length > 0 && (
@@ -234,15 +235,15 @@ export default function AgentPage() {
                     {loading ? (
                         <div className="flex items-center justify-center min-h-[300px]">
                             <div className="text-center">
-                                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-                                <p style={{ color: '#b3b3b3' }}>Analyzing payment patterns...</p>
+                                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+                                <p style={{ color: '#939ea9' }}>Analyzing payment patterns...</p>
                             </div>
                         </div>
                     ) : actions.length === 0 ? (
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="bg-green-500/5 border border-green-500/20 rounded-2xl p-12 text-center"
+                            className="bg-green-500/5 border border-green-500/20 rounded-lg p-12 text-center"
                         >
                             <div className="w-20 h-20 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
                                 <CheckCircle className="w-10 h-10 text-green-500" />
@@ -263,12 +264,12 @@ export default function AgentPage() {
                                         exit={{ opacity: 0, scale: 0.95 }}
                                         transition={{ delay: i * 0.1 }}
                                     >
-                                        <Card className="bg-black/40 border-white/10 hover:border-green-500/40 transition-all duration-300 group">
+                                        <Card className="bg-black/40 border-dashboard-border hover:border-green-500/40 transition-all duration-300 group">
                                             <CardContent className="p-0">
                                                 {/* Action Header */}
                                                 <div className="p-6 border-b border-white/5 flex flex-col md:flex-row justify-between gap-4">
                                                     <div className="flex items-start gap-4">
-                                                        <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-lg font-bold text-white border border-white/10 group-hover:bg-green-500/20 group-hover:text-green-400 transition-colors">
+                                                        <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-lg font-bold text-white border border-dashboard-border group-hover:bg-green-500/20 group-hover:text-green-400 transition-colors">
                                                             {action.clientName.charAt(0)}
                                                         </div>
                                                         <div>

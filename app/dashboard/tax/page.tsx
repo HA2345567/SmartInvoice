@@ -222,8 +222,8 @@ export default function TaxCenterPage() {
     return (
       <div className="flex items-center justify-center min-h-[420px]">
         <div className="text-center">
-          <Loader2 className="w-9 h-9 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p className="text-sm font-medium tracking-wide" style={{ color: '#b3b3b3' }}>
+          <Loader2 className="w-9 h-9 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+          <p className="text-sm font-medium tracking-wide" style={{ color: '#939ea9' }}>
             Compiling GST/VAT liabilities & tax schedules...
           </p>
         </div>
@@ -232,25 +232,25 @@ export default function TaxCenterPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in">
+    <div className="workspace-page space-y-6 pb-12 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#1ed760] animate-pulse" />
-            <span className="text-xs uppercase tracking-widest text-[#1ed760] font-bold">Tax Compliance & Filings</span>
+            <span className="inline-block w-2 h-2 rounded-full bg-[#d4d4d8] animate-pulse" />
+            <span className="text-xs uppercase tracking-widest text-[#d4d4d8] font-bold">Tax Compliance & Filings</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
             Tax Center
             <Badge
               variant="outline"
-              className="text-xs border-[#1ed760]/30 bg-[#1ed760]/10 text-[#1ed760] font-bold"
+              className="text-xs border-[#d4d4d8]/30 bg-[#d4d4d8]/10 text-[#d4d4d8] font-bold"
             >
               <Calculator className="w-3 h-3 mr-1" />
               Auto-Calculated
             </Badge>
           </h1>
-          <p className="text-sm sm:text-base text-[#b3b3b3]">
+          <p className="text-sm sm:text-base text-[#939ea9]">
             GST/VAT schedules, collected liabilities, taxable breakdowns, and audit trails
           </p>
         </div>
@@ -259,14 +259,14 @@ export default function TaxCenterPage() {
             variant="outline"
             onClick={() => fetchTaxReport(true)}
             disabled={refreshing || loading}
-            className="border-white/10 bg-[#181818] hover:bg-[#222222] text-white rounded-full px-4 h-10 text-xs font-semibold"
+            className="border-dashboard-border bg-dashboard-surface hover:bg-[#222222] text-white rounded-full px-4 h-10 text-xs font-semibold"
           >
-            <RotateCw className={`w-3.5 h-3.5 mr-2 text-[#1ed760] ${refreshing ? 'animate-spin' : ''}`} />
+            <RotateCw className={`w-3.5 h-3.5 mr-2 text-[#d4d4d8] ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Recalculating...' : 'Sync'}
           </Button>
           <Button
             onClick={exportToCSV}
-            className="bg-[#1ed760] text-black hover:bg-[#1abe53] rounded-full px-4 h-10 text-xs font-bold uppercase tracking-wider"
+            className="bg-[#d4d4d8] text-black hover:bg-[#5c67d6] rounded-full px-4 h-10 text-xs font-bold uppercase tracking-wider"
           >
             <Download className="w-3.5 h-3.5 mr-2" />
             Export CSV
@@ -275,9 +275,15 @@ export default function TaxCenterPage() {
       </div>
 
       {/* Date Filter Strip */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl bg-[#181818] border border-white/10 text-xs">
+      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 flex items-center gap-2">
+        <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+        <span>
+          Informational summary only &mdash; figures shown here are not a filed tax return and do not constitute tax, legal, or accounting advice.
+        </span>
+      </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl bg-dashboard-surface border border-dashboard-border text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <Calendar className="w-4 h-4 text-[#1ed760]" />
+          <Calendar className="w-4 h-4 text-[#d4d4d8]" />
           <span className="font-semibold text-white">Period:</span>
           <div className="flex flex-wrap gap-1">
             {(['ytd', '30d', '90d', 'all'] as const).map((preset) => (
@@ -286,8 +292,8 @@ export default function TaxCenterPage() {
                 onClick={() => handlePresetChange(preset)}
                 className={`px-3 py-1 rounded-full uppercase font-bold transition-colors ${
                   datePreset === preset
-                    ? 'bg-[#1ed760] text-black'
-                    : 'bg-[#1f1f1f] text-[#b3b3b3] hover:text-white'
+                    ? 'bg-[#d4d4d8] text-black'
+                    : 'bg-dashboard-raised text-[#939ea9] hover:text-white'
                 }`}
               >
                 {preset === 'ytd' ? 'Year to Date' : preset === '30d' ? 'Last 30D' : preset === '90d' ? 'Last 90D' : 'All Time'}
@@ -298,7 +304,7 @@ export default function TaxCenterPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-[#b3b3b3]">From</span>
+            <span className="text-[#939ea9]">From</span>
             <Input
               type="date"
               value={startDate}
@@ -306,11 +312,11 @@ export default function TaxCenterPage() {
                 setStartDate(e.target.value);
                 setDatePreset('all');
               }}
-              className="h-8 text-xs text-white bg-[#1f1f1f] border-white/10 rounded-lg w-36"
+              className="h-8 text-xs text-white bg-dashboard-raised border-dashboard-border rounded-lg w-36"
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[#b3b3b3]">To</span>
+            <span className="text-[#939ea9]">To</span>
             <Input
               type="date"
               value={endDate}
@@ -318,7 +324,7 @@ export default function TaxCenterPage() {
                 setEndDate(e.target.value);
                 setDatePreset('all');
               }}
-              className="h-8 text-xs text-white bg-[#1f1f1f] border-white/10 rounded-lg w-36"
+              className="h-8 text-xs text-white bg-dashboard-raised border-dashboard-border rounded-lg w-36"
             />
           </div>
         </div>
@@ -327,10 +333,10 @@ export default function TaxCenterPage() {
       {/* Summary KPI Cards */}
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="bg-[#181818] border-white/10 rounded-2xl">
+          <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
             <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#b3b3b3]">
-                <DollarSign className="w-4 h-4 mr-1.5 text-[#1ed760]" />
+              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#939ea9]">
+                <DollarSign className="w-4 h-4 mr-1.5 text-[#d4d4d8]" />
                 Total Invoiced
               </CardTitle>
             </CardHeader>
@@ -338,13 +344,13 @@ export default function TaxCenterPage() {
               <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 {formatCurrency(summary.totalRevenue)}
               </div>
-              <p className="text-xs text-[#b3b3b3] mt-1">Gross volume for period</p>
+              <p className="text-xs text-[#939ea9] mt-1">Gross volume for period</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-[#181818] border-white/10 rounded-2xl">
+          <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
             <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#b3b3b3]">
+              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#939ea9]">
                 <Calculator className="w-4 h-4 mr-1.5 text-[#f59e0b]" />
                 Tax Liability
               </CardTitle>
@@ -353,13 +359,13 @@ export default function TaxCenterPage() {
               <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 {formatCurrency(summary.totalTaxCollected)}
               </div>
-              <p className="text-xs text-[#b3b3b3] mt-1">Total GST/VAT collected</p>
+              <p className="text-xs text-[#939ea9] mt-1">Total GST/VAT collected</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-[#181818] border-white/10 rounded-2xl">
+          <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
             <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#b3b3b3]">
+              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#939ea9]">
                 <TrendingUp className="w-4 h-4 mr-1.5 text-blue-400" />
                 Taxable Base
               </CardTitle>
@@ -368,13 +374,13 @@ export default function TaxCenterPage() {
               <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 {formatCurrency(summary.taxableRevenue)}
               </div>
-              <p className="text-xs text-[#b3b3b3] mt-1">Subject to standard rates</p>
+              <p className="text-xs text-[#939ea9] mt-1">Subject to standard rates</p>
             </CardContent>
           </Card>
 
-          <Card className="bg-[#181818] border-white/10 rounded-2xl">
+          <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
             <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#b3b3b3]">
+              <CardTitle className="text-white flex items-center text-xs uppercase tracking-wider text-[#939ea9]">
                 <FileText className="w-4 h-4 mr-1.5 text-purple-400" />
                 Exempt / Zero-Rated
               </CardTitle>
@@ -383,7 +389,7 @@ export default function TaxCenterPage() {
               <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 {formatCurrency(summary.exemptRevenue)}
               </div>
-              <p className="text-xs text-[#b3b3b3] mt-1">0% or non-taxable sales</p>
+              <p className="text-xs text-[#939ea9] mt-1">0% or non-taxable sales</p>
             </CardContent>
           </Card>
         </div>
@@ -392,15 +398,15 @@ export default function TaxCenterPage() {
       {/* Tax Rate Breakdown & Monthly Tax Velocity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* GST / Tax Rate Tiers */}
-        <Card className="bg-[#181818] border-white/10 rounded-2xl">
+        <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[#1ed760]/10 flex items-center justify-center">
-                <PieChart className="w-4 h-4 text-[#1ed760]" />
+              <div className="w-8 h-8 rounded-lg bg-[#d4d4d8]/10 flex items-center justify-center">
+                <PieChart className="w-4 h-4 text-[#d4d4d8]" />
               </div>
               <div>
                 <CardTitle className="text-white text-lg">Tax Rate Tiers</CardTitle>
-                <CardDescription className="text-xs text-[#b3b3b3]">
+                <CardDescription className="text-xs text-[#939ea9]">
                   Segregated taxable value and tax collected by tax rate percentage
                 </CardDescription>
               </div>
@@ -409,30 +415,30 @@ export default function TaxCenterPage() {
           <CardContent>
             {gstSummary.length === 0 ? (
               <div className="text-center py-8">
-                <Percent className="w-8 h-8 text-[#b3b3b3] mx-auto mb-2 opacity-50" />
-                <p className="text-xs text-[#b3b3b3]">No active tax rate tiers in this period.</p>
+                <Percent className="w-8 h-8 text-[#939ea9] mx-auto mb-2 opacity-50" />
+                <p className="text-xs text-[#939ea9]">No active tax rate tiers in this period.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {gstSummary.map((item, index) => (
                   <div
                     key={index}
-                    className="p-4 rounded-xl bg-[#1f1f1f] border border-white/5 space-y-2 hover:border-white/10 transition-colors"
+                    className="p-4 rounded-xl bg-dashboard-raised border border-white/5 space-y-2 hover:border-dashboard-border transition-colors"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-bold text-white">{item.rate}</span>
-                      <Badge className="bg-[#1ed760]/10 text-[#1ed760] border-transparent text-xs font-bold">
+                      <Badge className="bg-[#d4d4d8]/10 text-[#d4d4d8] border-transparent text-xs font-bold">
                         {item.taxType}
                       </Badge>
                     </div>
                     <div className="space-y-1 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-[#b3b3b3]">Taxable Base:</span>
+                        <span className="text-[#939ea9]">Taxable Base:</span>
                         <span className="font-mono text-white">{formatCurrency(item.taxableAmount)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#b3b3b3]">Tax Collected:</span>
-                        <span className="font-mono font-bold text-[#1ed760]">{formatCurrency(item.taxAmount)}</span>
+                        <span className="text-[#939ea9]">Tax Collected:</span>
+                        <span className="font-mono font-bold text-[#d4d4d8]">{formatCurrency(item.taxAmount)}</span>
                       </div>
                     </div>
                   </div>
@@ -443,7 +449,7 @@ export default function TaxCenterPage() {
         </Card>
 
         {/* Monthly Tax Collected Trend */}
-        <Card className="bg-[#181818] border-white/10 rounded-2xl">
+        <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
           <CardHeader>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-yellow-500/10 flex items-center justify-center">
@@ -451,7 +457,7 @@ export default function TaxCenterPage() {
               </div>
               <div>
                 <CardTitle className="text-white text-lg">Monthly Tax Inflows</CardTitle>
-                <CardDescription className="text-xs text-[#b3b3b3]">
+                <CardDescription className="text-xs text-[#939ea9]">
                   Monthly collected GST/VAT liability trail
                 </CardDescription>
               </div>
@@ -460,8 +466,8 @@ export default function TaxCenterPage() {
           <CardContent>
             {monthlyTax.length === 0 ? (
               <div className="text-center py-8">
-                <BarChart3 className="w-8 h-8 text-[#b3b3b3] mx-auto mb-2 opacity-50" />
-                <p className="text-xs text-[#b3b3b3]">Monthly tax collection data will appear here.</p>
+                <BarChart3 className="w-8 h-8 text-[#939ea9] mx-auto mb-2 opacity-50" />
+                <p className="text-xs text-[#939ea9]">Monthly tax collection data will appear here.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -473,11 +479,11 @@ export default function TaxCenterPage() {
                       <div className="flex justify-between text-xs font-medium">
                         <span className="text-white font-semibold">{item.month}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-[#b3b3b3]">Base: {formatCurrency(item.revenue)}</span>
+                          <span className="text-[#939ea9]">Base: {formatCurrency(item.revenue)}</span>
                           <span className="font-mono font-bold text-yellow-400">{formatCurrency(item.tax)}</span>
                         </div>
                       </div>
-                      <div className="w-full bg-[#282828] rounded-full h-2 overflow-hidden">
+                      <div className="w-full bg-[#2e3338] rounded-full h-2 overflow-hidden">
                         <div
                           className="bg-yellow-400 h-2 rounded-full transition-all duration-500"
                           style={{ width: `${Math.max(width, 2)}%` }}
@@ -493,21 +499,21 @@ export default function TaxCenterPage() {
       </div>
 
       {/* Invoice Tax Audit Ledger */}
-      <Card className="bg-[#181818] border-white/10 rounded-2xl overflow-hidden">
+      <Card className="bg-dashboard-surface border-dashboard-border rounded-lg overflow-hidden">
         <CardHeader className="border-b border-white/5 pb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[#1ed760]/10 flex items-center justify-center">
-                <Receipt className="w-4 h-4 text-[#1ed760]" />
+              <div className="w-8 h-8 rounded-lg bg-[#d4d4d8]/10 flex items-center justify-center">
+                <Receipt className="w-4 h-4 text-[#d4d4d8]" />
               </div>
               <div>
                 <CardTitle className="text-white text-lg">Tax Audit Ledger</CardTitle>
-                <CardDescription className="text-xs text-[#b3b3b3]">
+                <CardDescription className="text-xs text-[#939ea9]">
                   Invoice-by-invoice tax computation and audit trail for filing verification
                 </CardDescription>
               </div>
             </div>
-            <span className="text-xs text-[#b3b3b3]">
+            <span className="text-xs text-[#939ea9]">
               {invoices.length} {invoices.length === 1 ? 'entry' : 'entries'}
             </span>
           </div>
@@ -515,9 +521,9 @@ export default function TaxCenterPage() {
         <CardContent className="p-0">
           {invoices.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Calculator className="w-10 h-10 mb-3 text-[#b3b3b3] opacity-40" />
+              <Calculator className="w-10 h-10 mb-3 text-[#939ea9] opacity-40" />
               <p className="text-sm font-bold text-white">No Tax Records Found</p>
-              <p className="text-xs text-[#b3b3b3] mt-1 max-w-sm">
+              <p className="text-xs text-[#939ea9] mt-1 max-w-sm">
                 Invoices with tax rates will automatically populate this audit ledger once created and sent.
               </p>
             </div>
@@ -525,7 +531,7 @@ export default function TaxCenterPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="bg-[#141414] border-b border-white/10 text-xs font-bold text-[#b3b3b3] uppercase tracking-wider">
+                  <tr className="bg-[#08090a] border-b border-dashboard-border text-xs font-bold text-[#939ea9] uppercase tracking-wider">
                     <th className="text-left p-4">Invoice</th>
                     <th className="text-left p-4">Client</th>
                     <th className="text-left p-4">Date</th>
@@ -541,7 +547,7 @@ export default function TaxCenterPage() {
                     <tr key={index} className="hover:bg-white/5 transition-colors">
                       <td className="p-4 font-mono font-semibold text-white">{inv.invoiceNumber}</td>
                       <td className="p-4 text-white">{inv.clientName}</td>
-                      <td className="p-4 text-[#b3b3b3] font-mono text-xs">
+                      <td className="p-4 text-[#939ea9] font-mono text-xs">
                         {inv.date ? format(new Date(inv.date), 'MMM dd, yyyy') : 'N/A'}
                       </td>
                       <td className="p-4">
@@ -549,17 +555,17 @@ export default function TaxCenterPage() {
                           variant="outline"
                           className="text-xs uppercase"
                           style={{
-                            background: inv.status === 'paid' ? 'rgba(30,215,96,0.15)' : 'rgba(59,130,246,0.15)',
-                            color: inv.status === 'paid' ? '#1ed760' : '#3b82f6',
-                            border: `1px solid ${inv.status === 'paid' ? 'rgba(30,215,96,0.3)' : 'rgba(59,130,246,0.3)'}`,
+                            background: inv.status === 'paid' ? 'rgba(212,212,216,0.15)' : 'rgba(59,130,246,0.15)',
+                            color: inv.status === 'paid' ? '#d4d4d8' : '#3b82f6',
+                            border: `1px solid ${inv.status === 'paid' ? 'rgba(212,212,216,0.3)' : 'rgba(59,130,246,0.3)'}`,
                           }}
                         >
                           {inv.status}
                         </Badge>
                       </td>
                       <td className="p-4 font-mono text-white text-right">{formatCurrency(inv.subtotal)}</td>
-                      <td className="p-4 font-mono text-[#b3b3b3] text-right">{inv.taxRate}%</td>
-                      <td className="p-4 font-mono font-bold text-[#1ed760] text-right">{formatCurrency(inv.taxAmount)}</td>
+                      <td className="p-4 font-mono text-[#939ea9] text-right">{inv.taxRate}%</td>
+                      <td className="p-4 font-mono font-bold text-[#d4d4d8] text-right">{formatCurrency(inv.taxAmount)}</td>
                       <td className="p-4 font-mono font-bold text-white text-right">{formatCurrency(inv.total)}</td>
                     </tr>
                   ))}

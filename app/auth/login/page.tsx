@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,9 @@ function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get('redirect') || '/dashboard';
+  const rawRedirect = searchParams.get('redirect') || '/dashboard';
+  const redirectTarget =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/dashboard';
   const { toast } = useToast();
   const { signIn, user, loading } = useAuth();
 
@@ -104,7 +106,7 @@ function LoginContent() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 lg:overflow-hidden" style={{ background: '#121212' }}>
+    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 lg:overflow-hidden" style={{ background: '#08090a' }}>
       {/* Left Column - Form */}
       <div className="flex flex-col justify-center px-4 sm:px-8 md:px-12 lg:px-10 xl:px-16 py-4 sm:py-6 h-full max-h-screen overflow-y-auto relative">
         <div className="w-full max-w-[420px] mx-auto space-y-4 my-auto">
@@ -125,7 +127,7 @@ function LoginContent() {
             <h1 className="text-2xl sm:text-3xl font-bold text-white pt-1">
               Welcome back
             </h1>
-            <p className="text-xs sm:text-sm" style={{ color: '#b3b3b3' }}>
+            <p className="text-xs sm:text-sm" style={{ color: '#939ea9' }}>
               Sign in to access your cloud invoices & tools.
             </p>
           </div>
@@ -135,8 +137,8 @@ function LoginContent() {
               href={`/api/auth/google?redirect=${encodeURIComponent(redirectTarget)}`}
               className="w-full h-10 sm:h-11 flex items-center justify-center gap-2.5 px-4 font-bold text-xs sm:text-sm text-white transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
               style={{
-                background: '#1f1f1f',
-                border: '1px solid #4d4d4d',
+                background: '#1f2024',
+                border: '1px solid #3b424a',
                 borderRadius: '9999px',
               }}
             >
@@ -148,14 +150,14 @@ function LoginContent() {
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-[#333333]" />
               </div>
-              <div className="relative px-3 text-[10px] sm:text-xs uppercase tracking-widest font-semibold text-[#888888]" style={{ background: '#121212' }}>
+              <div className="relative px-3 text-[10px] sm:text-xs uppercase tracking-widest font-semibold text-[#888888]" style={{ background: '#08090a' }}>
                 or continue with email
               </div>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Email</Label>
+                <Label htmlFor="email" className="text-xs font-bold" style={{ color: '#939ea9' }}>Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -164,12 +166,12 @@ function LoginContent() {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   className="h-10 text-xs sm:text-sm text-white"
-                  style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                  style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="password" className="text-xs font-bold" style={{ color: '#b3b3b3' }}>Password</Label>
+                  <Label htmlFor="password" className="text-xs font-bold" style={{ color: '#939ea9' }}>Password</Label>
                 </div>
                 <div className="relative">
                   <Input
@@ -180,13 +182,13 @@ function LoginContent() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     className="h-10 pr-10 text-xs sm:text-sm text-white"
-                    style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
                   />
                   <button
                     type="button"
                     className="absolute right-3 top-1/2 -translate-y-1/2"
                     onClick={() => setShowPassword(!showPassword)}
-                    style={{ color: '#b3b3b3' }}
+                    style={{ color: '#939ea9' }}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -195,8 +197,7 @@ function LoginContent() {
 
               <Button
                 type="submit"
-                className="w-full h-10 sm:h-11 font-bold text-xs sm:text-sm mt-1"
-                style={{ background: '#1ed760', color: '#000', borderRadius: '9999px', textTransform: 'uppercase', letterSpacing: '1.2px' }}
+                className="w-full h-10 sm:h-11 font-medium text-xs sm:text-sm mt-1 bg-white text-zinc-950 hover:bg-zinc-200 rounded-lg"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -210,9 +211,9 @@ function LoginContent() {
               </Button>
             </form>
 
-            <p className="text-center text-xs sm:text-sm pt-1" style={{ color: '#b3b3b3' }}>
-              Don't have an account?{' '}
-              <Link href="/auth/signup" className="font-bold" style={{ color: '#1ed760' }}>
+            <p className="text-center text-xs sm:text-sm pt-1" style={{ color: '#939ea9' }}>
+              Don&apos;t have an account?{' '}
+              <Link href="/auth/signup" className="font-bold" style={{ color: '#6e79e8' }}>
                 Sign up
               </Link>
             </p>
@@ -221,7 +222,7 @@ function LoginContent() {
       </div>
 
       {/* Right Column - Visual */}
-      <div className="hidden lg:flex flex-col h-full p-6 xl:p-10 overflow-hidden justify-center items-center relative" style={{ background: '#181818', borderLeft: '1px solid #4d4d4d' }}>
+      <div className="hidden lg:flex flex-col h-full p-6 xl:p-10 overflow-hidden justify-center items-center relative" style={{ background: '#1c1c1f', borderLeft: '1px solid #3b424a' }}>
         {/* Decorative Gradients */}
         <div className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full blur-[120px] -translate-y-1/2 translate-x-1/2 pointer-events-none" style={{ background: 'rgba(30,215,96,0.08)' }} />
 
@@ -230,27 +231,27 @@ function LoginContent() {
           {/* Visual Grid */}
           <div className="grid grid-cols-2 gap-3 mb-6">
             <div className="space-y-3 pt-3">
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <Wallet className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <Wallet className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Track Revenue</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Monitor income with analytics</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Monitor income with analytics</p>
               </div>
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <Shield className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <Shield className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Secure Data</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Enterprise-grade security</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Enterprise-grade security</p>
               </div>
             </div>
             <div className="space-y-3">
-              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f1f1f' }}>
-                <PieChart className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+              <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: '#1f2024' }}>
+                <PieChart className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Smart Reports</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Automated insights</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Automated insights</p>
               </div>
               <div className="p-3.5 rounded-lg transition-transform hover:scale-[1.02]" style={{ background: 'rgba(30,215,96,0.1)', border: '1px solid rgba(30,215,96,0.2)' }}>
-                <Building2 className="w-6 h-6 mb-2" style={{ color: '#1ed760' }} />
+                <Building2 className="w-6 h-6 mb-2" style={{ color: '#6e79e8' }} />
                 <h3 className="text-white font-bold text-xs sm:text-sm mb-0.5">Client Mgmt</h3>
-                <p className="text-[11px]" style={{ color: '#b3b3b3' }}>Organize efficiently</p>
+                <p className="text-[11px]" style={{ color: '#939ea9' }}>Organize efficiently</p>
               </div>
             </div>
           </div>
@@ -259,15 +260,15 @@ function LoginContent() {
             <h2 className="text-xl sm:text-2xl font-bold text-white mb-2">
               Empower Your Business
             </h2>
-            <p className="text-xs sm:text-sm mb-4" style={{ color: '#b3b3b3' }}>
+            <p className="text-xs sm:text-sm mb-4" style={{ color: '#939ea9' }}>
               Join thousands of professionals who trust SmartInvoice.
             </p>
 
-            <div className="flex items-center space-x-3 text-xs" style={{ color: '#b3b3b3' }}>
+            <div className="flex items-center space-x-3 text-xs" style={{ color: '#939ea9' }}>
               <div className="flex -space-x-2">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: '#1f1f1f', border: '2px solid #121212' }}>
-                    <User className="w-3 h-3" style={{ color: '#b3b3b3' }} />
+                  <div key={i} className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: '#1f2024', border: '2px solid #08090a' }}>
+                    <User className="w-3 h-3" style={{ color: '#939ea9' }} />
                   </div>
                 ))}
               </div>

@@ -1,4 +1,6 @@
 'use client';
+import { RuneyExpenseDialog } from '../components/RuneyExpenseDialog';
+import RuneyPageOverview from '../components/RuneyPageOverview';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -118,17 +120,17 @@ export default function ExpensesPage() {
           body: formData,
         });
         
+        const resData = await response.json().catch(() => ({}));
         if (response.ok) {
-          const data = await response.json();
-          newScanned.push(data);
+          newScanned.push(resData);
         } else {
-          throw new Error('Failed to scan file');
+          throw new Error(resData?.details || resData?.error || 'Failed to scan file');
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('File scan error:', error);
         toast({
           title: 'Scanning Error',
-          description: `Could not parse receipt ${file.name}`,
+          description: error?.message || `Could not parse receipt ${file.name}`,
           variant: 'destructive',
         });
       }
@@ -173,8 +175,8 @@ export default function ExpensesPage() {
         },
         body: JSON.stringify({
           description: dataToSave.merchant,
-          amount: dataToSave.amount.toString(),
-          currency: 'USD',
+          amount: (Number(dataToSave.amount) || 0).toString(),
+          currency: dataToSave.currency || 'USD',
           category: dataToSave.category,
           date: dataToSave.date,
           vendor: dataToSave.merchant,
@@ -183,6 +185,7 @@ export default function ExpensesPage() {
         }),
       });
 
+      const resBody = await response.json().catch(() => ({}));
       if (response.ok) {
         toast({
           title: 'Success',
@@ -191,7 +194,7 @@ export default function ExpensesPage() {
         setScannedExpenses(prev => prev.filter(e => e.id !== id));
         fetchExpenses();
       } else {
-        throw new Error('Failed to save approved expense');
+        throw new Error(resBody?.error || 'Failed to save approved expense');
       }
     } catch (error) {
       console.error('Approve scan error:', error);
@@ -471,31 +474,31 @@ export default function ExpensesPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p style={{ color: '#b3b3b3' }}>Loading expenses...</p>
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+          <p style={{ color: '#939ea9' }}>Loading expenses...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
+          <h1 className="text-[28px] font-semibold tracking-tight text-white flex items-center gap-3">
             Expenses
             <Badge
               variant="outline"
               className="text-xs"
-              style={{ background: 'rgba(30,215,96,0.15)', color: '#1ed760', border: '1px solid rgba(30,215,96,0.3)' }}
+              style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
             >
               <Sparkles className="w-3 h-3 mr-1" />
               AI Powered
             </Badge>
           </h1>
-          <p className="text-base" style={{ color: '#b3b3b3' }}>
-            Track and categorize your business expenses with AI assistance
+          <p className="text-base" style={{ color: '#939ea9' }}>
+            Track spending, vendors and categories across your business.
           </p>
         </div>
 
@@ -504,144 +507,32 @@ export default function ExpensesPage() {
             variant="outline"
             onClick={() => fetchExpenses(true)}
             disabled={refreshing}
-            className="border-white/10 hover:bg-white/5 text-white"
+            className="border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
-            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#1ed760]' : ''}`} />
+            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
             {refreshing ? 'Syncing...' : 'Sync'}
           </Button>
 
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button
-                className="font-bold text-sm"
-                style={{ background: '#1ed760', color: '#000', borderRadius: '9999px', textTransform: 'uppercase', letterSpacing: '1.4px' }}
-                onClick={() => resetForm()}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Add Expense
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md" style={{ background: '#181818', border: '1px solid #4d4d4d' }}>
-              <DialogHeader>
-                <DialogTitle className="text-white">Add Expense</DialogTitle>
-                <DialogDescription style={{ color: '#b3b3b3' }}>
-                Enter expense details. AI will auto-categorize if no category is selected.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Description *</Label>
-                <Input
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="h-12 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                  placeholder="e.g., Uber ride to client meeting"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Amount *</Label>
-                  <Input
-                    type="number"
-                    value={formData.amount}
-                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                    className="h-12 text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                    placeholder="0.00"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Currency</Label>
-                  <select
-                    value={formData.currency}
-                    onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="w-full h-12 px-3 text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                  >
-                    {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Category (leave empty for AI auto-categorization)</Label>
-                <select
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full h-12 px-3 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                >
-                  <option value="">Let AI categorize</option>
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Date *</Label>
-                <Input
-                  type="date"
-                  value={formData.date}
-                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                  className="h-12 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Vendor</Label>
-                <Input
-                  value={formData.vendor}
-                  onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
-                  className="h-12 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                  placeholder="e.g., Uber, Starbucks"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Notes</Label>
-                <Textarea
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
-                  rows={2}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button
-                variant="ghost"
-                onClick={() => setIsAddDialogOpen(false)}
-                style={{ color: '#b3b3b3' }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleAddExpense}
-                disabled={saving}
-                className="font-bold text-sm"
-                style={{ background: '#1ed760', color: '#000', borderRadius: '9999px' }}
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Add Expense'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          <button onClick={()=>{resetForm();setIsAddDialogOpen(true);}} className="runey-primary"><Plus className="h-4 w-4"/>Add</button><RuneyExpenseDialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} value={formData} onChange={setFormData} onSave={handleAddExpense} busy={saving} categories={CATEGORIES}/>
         </div>
       </div>
 
-      {/* AI Receipt Scanning Area */}
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }} className="p-6">
+      <RuneyPageOverview kind="expenses" records={expenses} />
+
+      <details className="rounded-2xl border border-white/5 bg-[#151515] p-4"><summary className="cursor-pointer text-xs text-zinc-500">Receipt tools</summary>{/* AI Receipt Scanning Area */}
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }} className="p-6">
         <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-          <Sparkles className="w-5 h-5" style={{ color: '#1ed760' }} />
+          <Sparkles className="w-5 h-5" style={{ color: '#d4d4d8' }} />
           AI Receipt Scanner
         </h2>
-        <p className="text-sm mb-4" style={{ color: '#b3b3b3' }}>
+        <p className="text-sm mb-4" style={{ color: '#939ea9' }}>
           Upload PDF or images of receipts, and Gemini will automatically extract description, amount, date, and category.
         </p>
         <AiExpenseDropzone onFilesSelected={handleFilesSelected} isScanning={isScanning} />
         
         {scannedExpenses.length > 0 && (
-          <div className="mt-6 pt-6 border-t border-[#4d4d4d] space-y-4">
+          <div className="mt-6 pt-6 border-t border-[#3b424a] space-y-4">
             <h3 className="text-sm font-bold text-white uppercase tracking-wider">
               Scanned Receipts (Pending Approval)
             </h3>
@@ -654,64 +545,12 @@ export default function ExpensesPage() {
         )}
       </Card>
 
-      {/* Summary Cards */}
-      {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <DollarSign className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
-                Total Expenses
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">{formatCurrency(summary.total)}</div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>{summary.count} transactions</p>
-            </CardContent>
-          </Card>
-
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <TrendingUp className="w-4 h-4 mr-2" style={{ color: '#f59e0b' }} />
-                Top Category
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold text-white">
-                {Object.entries(summary.categoryBreakdown).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A'}
-              </div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>
-                {formatCurrency(Object.entries(summary.categoryBreakdown).sort((a, b) => b[1] - a[1])[0]?.[1] || 0)} spent
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <Sparkles className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
-                AI-Categorized
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">
-                {expenses.filter(e => e.aiCategorized).length}
-              </div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>
-                Auto-categorized expenses
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Category Breakdown */}
+      </details>{/* Category Breakdown */}
       {summary && Object.keys(summary.categoryBreakdown).length > 0 && (
-        <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+        <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
           <CardHeader>
             <CardTitle className="text-white flex items-center text-sm font-bold">
-              <PieChartIcon className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
+              <PieChartIcon className="w-4 h-4 mr-2" style={{ color: '#d4d4d8' }} />
               Spending by Category
             </CardTitle>
           </CardHeader>
@@ -723,9 +562,9 @@ export default function ExpensesPage() {
                   <div
                     key={category}
                     className="p-3 rounded-lg"
-                    style={{ background: '#1f1f1f', borderLeft: `3px solid ${getCategoryColor(category)}` }}
+                    style={{ background: '#1f2024', borderLeft: `3px solid ${getCategoryColor(category)}` }}
                   >
-                    <p className="text-xs font-bold" style={{ color: '#b3b3b3' }}>{category}</p>
+                    <p className="text-xs font-bold" style={{ color: '#939ea9' }}>{category}</p>
                     <p className="text-lg font-bold text-white">{formatCurrency(amount)}</p>
                   </div>
                 ))}
@@ -737,20 +576,20 @@ export default function ExpensesPage() {
       {/* Filters and Search */}
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: '#b3b3b3' }} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: '#939ea9' }} />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-12 pl-10 text-white"
-            style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+            style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
             placeholder="Search expenses..."
           />
         </div>
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="h-12 px-4 text-white min-w-[200px]"
-          style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+          className="h-10 w-full min-w-0 px-3 text-white sm:w-auto sm:min-w-[180px]"
+          style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
         >
           <option value="all">All Categories</option>
           {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -758,18 +597,18 @@ export default function ExpensesPage() {
       </div>
 
       {/* Expenses List */}
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardContent className="p-0">
           {filteredExpenses.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Receipt className="w-12 h-12 mb-4" style={{ color: '#4d4d4d' }} />
+              <Receipt className="w-12 h-12 mb-4" style={{ color: '#3b424a' }} />
               <p className="text-lg font-bold text-white">No expenses yet</p>
-              <p className="text-sm" style={{ color: '#b3b3b3' }}>
+              <p className="text-sm" style={{ color: '#939ea9' }}>
                 Add your first expense to start tracking
               </p>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: '#4d4d4d' }}>
+            <div className="divide-y" style={{ borderColor: '#3b424a' }}>
               {filteredExpenses.map((expense) => (
                 <div
                   key={expense.id}
@@ -789,7 +628,7 @@ export default function ExpensesPage() {
                           <Badge
                             variant="outline"
                             className="text-[10px] px-1.5 py-0"
-                            style={{ background: 'rgba(30,215,96,0.15)', color: '#1ed760', border: '1px solid rgba(30,215,96,0.3)' }}
+                            style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
                           >
                             <Sparkles className="w-3 h-3 mr-0.5" />
                             AI
@@ -819,11 +658,11 @@ export default function ExpensesPage() {
                           {expense.category}
                           {expense.subcategory && ` / ${expense.subcategory}`}
                         </Badge>
-                        <span className="text-xs" style={{ color: '#b3b3b3' }}>
+                        <span className="text-xs" style={{ color: '#939ea9' }}>
                           {format(new Date(expense.date), 'MMM dd, yyyy')}
                         </span>
                         {expense.vendor && (
-                          <span className="text-xs" style={{ color: '#b3b3b3' }}>
+                          <span className="text-xs" style={{ color: '#939ea9' }}>
                             - {expense.vendor}
                           </span>
                         )}
@@ -839,7 +678,7 @@ export default function ExpensesPage() {
                         variant="ghost"
                         size="icon"
                         onClick={() => openEditDialog(expense)}
-                        style={{ color: '#b3b3b3' }}
+                        style={{ color: '#939ea9' }}
                       >
                         <Edit className="w-4 h-4" />
                       </Button>
@@ -862,63 +701,63 @@ export default function ExpensesPage() {
 
       {/* Edit Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-md" style={{ background: '#181818', border: '1px solid #4d4d4d' }}>
+        <DialogContent className="max-w-md" style={{ background: '#1c1c1f', border: '1px solid #3b424a' }}>
           <DialogHeader>
             <DialogTitle className="text-white">Edit Expense</DialogTitle>
-            <DialogDescription style={{ color: '#b3b3b3' }}>
+            <DialogDescription style={{ color: '#939ea9' }}>
               Update expense details
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Description</Label>
+              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Description</Label>
               <Input
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 className="h-12 text-white"
-                style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Amount</Label>
+                <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Amount</Label>
                 <Input
                   type="number"
                   value={formData.amount}
                   onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                   className="h-12 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                  style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Category</Label>
+                <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Category</Label>
                 <select
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                   className="w-full h-12 px-3 text-white"
-                  style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                  style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                 >
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Date</Label>
+              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Date</Label>
               <Input
                 type="date"
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                 className="h-12 text-white"
-                style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Vendor</Label>
+              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Vendor</Label>
               <Input
                 value={formData.vendor}
                 onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
                 className="h-12 text-white"
-                style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
               />
             </div>
           </div>
@@ -926,7 +765,7 @@ export default function ExpensesPage() {
             <Button
               variant="ghost"
               onClick={() => setIsEditDialogOpen(false)}
-              style={{ color: '#b3b3b3' }}
+              style={{ color: '#939ea9' }}
             >
               Cancel
             </Button>
@@ -934,7 +773,7 @@ export default function ExpensesPage() {
               onClick={handleEditExpense}
               disabled={saving}
               className="font-bold text-sm"
-              style={{ background: '#1ed760', color: '#000', borderRadius: '9999px' }}
+              style={{ background: '#d4d4d8', color: '#000', borderRadius: '9999px' }}
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save Changes'}
             </Button>

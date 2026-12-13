@@ -209,19 +209,19 @@ export default function RemindersPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p style={{ color: '#b3b3b3' }}>Loading reminder data...</p>
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+          <p style={{ color: '#939ea9' }}>Loading reminder data...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="workspace-page space-y-8 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-4xl font-bold text-white tracking-tight">Smart Reminders</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight text-white tracking-tight">Smart Reminders</h1>
           <p className="text-green-muted text-lg mt-1">AI-powered overdue invoice management and automated reminders</p>
         </div>
         <div className="flex items-center space-x-3">
@@ -229,9 +229,9 @@ export default function RemindersPage() {
             onClick={() => fetchOverdueData(true)}
             disabled={refreshing || loading}
             variant="outline"
-            className="border-white/10 bg-[#181818] hover:bg-[#282828] text-white hover:text-[#1ed760] transition-colors"
+            className="border-dashboard-border bg-dashboard-surface hover:bg-[#2e3338] text-white hover:text-[#d4d4d8] transition-colors"
           >
-            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#1ed760]' : ''}`} />
+            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
           <Button
@@ -248,7 +248,7 @@ export default function RemindersPage() {
       {/* Stats Grid */}
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="card-green-mist group animate-slide-in">
+          <Card className="linear-card group animate-slide-in">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-green-muted">Overdue Invoices</CardTitle>
               <div className="w-8 h-8 bg-red-500/20 rounded-lg flex items-center justify-center group-hover:green-glow transition-all duration-300">
@@ -263,7 +263,7 @@ export default function RemindersPage() {
             </CardContent>
           </Card>
 
-          <Card className="card-green-mist group animate-slide-in" style={{ animationDelay: '0.1s' }}>
+          <Card className="linear-card group animate-slide-in" style={{ animationDelay: '0.1s' }}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-green-muted">Avg Days Overdue</CardTitle>
               <div className="w-8 h-8 bg-orange-500/20 rounded-lg flex items-center justify-center group-hover:green-glow transition-all duration-300">
@@ -278,7 +278,7 @@ export default function RemindersPage() {
             </CardContent>
           </Card>
 
-          <Card className="card-green-mist group animate-slide-in" style={{ animationDelay: '0.2s' }}>
+          <Card className="linear-card group animate-slide-in" style={{ animationDelay: '0.2s' }}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-green-muted">Reminders Today</CardTitle>
               <div className="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center group-hover:green-glow transition-all duration-300">
@@ -296,7 +296,7 @@ export default function RemindersPage() {
       )}
 
       {/* AI Features Card */}
-      <Card className="card-green-mist animate-slide-in" style={{ animationDelay: '0.3s' }}>
+      <Card className="linear-card animate-slide-in" style={{ animationDelay: '0.3s' }}>
         <CardHeader>
           <CardTitle className="text-white flex items-center">
             <Zap className="w-5 h-5 mr-2 text-green-primary" />
@@ -340,7 +340,7 @@ export default function RemindersPage() {
       </Card>
 
       {/* Pending Reminders */}
-      <Card className="card-green-mist animate-slide-in" style={{ animationDelay: '0.4s' }}>
+      <Card className="linear-card animate-slide-in" style={{ animationDelay: '0.4s' }}>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -428,7 +428,7 @@ export default function RemindersPage() {
       </Card>
 
       {/* All Overdue Invoices */}
-      <Card className="card-green-mist animate-slide-in" style={{ animationDelay: '0.5s' }}>
+      <Card className="linear-card animate-slide-in" style={{ animationDelay: '0.5s' }}>
         <CardHeader>
           <CardTitle className="text-white flex items-center">
             <AlertTriangle className="w-5 h-5 mr-2 text-red-400" />
@@ -494,7 +494,7 @@ export default function RemindersPage() {
 
       {/* Escalation Recommendations */}
       {escalations.length > 0 && (
-        <Card className="card-green-mist animate-slide-in" style={{ animationDelay: '0.6s' }}>
+        <Card className="linear-card animate-slide-in" style={{ animationDelay: '0.6s' }}>
           <CardHeader>
             <CardTitle className="text-white flex items-center">
               <Scale className="w-5 h-5 mr-2 text-orange-400" />

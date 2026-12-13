@@ -1,4 +1,5 @@
 'use client';
+import RuneyPageOverview from '../components/RuneyPageOverview';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -368,12 +369,12 @@ export default function ProposalsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'accepted': return '#1ed760';
+      case 'accepted': return '#d4d4d8';
       case 'declined': return '#ef4444';
       case 'sent': return '#3b82f6';
       case 'viewed': return '#f59e0b';
       case 'expired': return '#6b7280';
-      default: return '#b3b3b3';
+      default: return '#939ea9';
     }
   };
 
@@ -417,31 +418,31 @@ export default function ProposalsPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#1ed760' }} />
-          <p style={{ color: '#b3b3b3' }}>Loading proposals...</p>
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
+          <p style={{ color: '#939ea9' }}>Loading proposals...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
+          <h1 className="text-[28px] font-semibold tracking-tight text-white flex items-center gap-3">
             Proposals
             <Badge
               variant="outline"
               className="text-xs"
-              style={{ background: 'rgba(30,215,96,0.15)', color: '#1ed760', border: '1px solid rgba(30,215,96,0.3)' }}
+              style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
             >
               <Sparkles className="w-3 h-3 mr-1" />
               AI Powered
             </Badge>
           </h1>
-          <p className="text-base" style={{ color: '#b3b3b3' }}>
-            Create, track, and win client business with AI-assisted proposals
+          <p className="text-base" style={{ color: '#939ea9' }}>
+            Track proposed value, acceptance and pipeline.
           </p>
         </div>
 
@@ -450,10 +451,10 @@ export default function ProposalsPage() {
             variant="outline"
             onClick={() => fetchProposals(true)}
             disabled={refreshing}
-            className="border-white/10 hover:bg-white/5 text-white"
+            className="border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
-            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#1ed760]' : ''}`} />
+            <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
             {refreshing ? 'Syncing...' : 'Sync'}
           </Button>
 
@@ -462,7 +463,7 @@ export default function ProposalsPage() {
               <Button
                 className="font-bold text-sm"
                 style={{
-                  background: '#1ed760',
+                  background: '#d4d4d8',
                   color: '#000',
                   borderRadius: '9999px',
                   textTransform: 'uppercase',
@@ -475,10 +476,10 @@ export default function ProposalsPage() {
               </Button>
             </DialogTrigger>
 
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ background: '#181818', border: '1px solid #4d4d4d' }}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ background: '#1c1c1f', border: '1px solid #3b424a' }}>
               <DialogHeader>
                 <DialogTitle className="text-white">Create Proposal</DialogTitle>
-                <DialogDescription style={{ color: '#b3b3b3' }}>
+                <DialogDescription style={{ color: '#939ea9' }}>
                   Fill in client and scope details. AI will automatically generate summary and recommendations.
                 </DialogDescription>
               </DialogHeader>
@@ -486,46 +487,46 @@ export default function ProposalsPage() {
               <div className="space-y-4 py-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Client Name *</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Name *</Label>
                     <Input
                       value={formData.clientName}
                       onChange={(e) => setFormData({ ...formData, clientName: e.target.value })}
                       className="h-12 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                       placeholder="Client name"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Client Email *</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Email *</Label>
                     <Input
                       type="email"
                       value={formData.clientEmail}
                       onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
                       className="h-12 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                       placeholder="client@example.com"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Proposal Title *</Label>
+                  <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Proposal Title *</Label>
                   <Input
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     className="h-12 text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     placeholder="e.g., Website Redesign Project"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Client Company</Label>
+                  <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Company</Label>
                   <Input
                     value={formData.clientCompany}
                     onChange={(e) => setFormData({ ...formData, clientCompany: e.target.value })}
                     className="h-12 text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     placeholder="e.g., Acme Corp"
                   />
                 </div>
@@ -533,14 +534,14 @@ export default function ProposalsPage() {
                 {/* Items */}
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Deliverables / Line Items *</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Deliverables / Line Items *</Label>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       onClick={addItem}
                       className="text-xs"
-                      style={{ color: '#1ed760' }}
+                      style={{ color: '#d4d4d8' }}
                     >
                       <Plus className="w-3 h-3 mr-1" /> Add Item
                     </Button>
@@ -553,7 +554,7 @@ export default function ProposalsPage() {
                           value={item.description}
                           onChange={(e) => updateItem(index, 'description', e.target.value)}
                           className="h-10 text-white"
-                          style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
                       <div className="col-span-2">
@@ -563,7 +564,7 @@ export default function ProposalsPage() {
                           value={item.quantity}
                           onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
                           className="h-10 text-white"
-                          style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
                       <div className="col-span-3">
@@ -573,7 +574,7 @@ export default function ProposalsPage() {
                           value={item.rate}
                           onChange={(e) => updateItem(index, 'rate', parseFloat(e.target.value) || 0)}
                           className="h-10 text-white"
-                          style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
                       <div className="col-span-1 flex justify-center">
@@ -595,64 +596,64 @@ export default function ProposalsPage() {
 
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Validity (Days)</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Validity (Days)</Label>
                     <Input
                       type="number"
                       value={formData.validDays}
                       onChange={(e) => setFormData({ ...formData, validDays: parseInt(e.target.value) || 30 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Tax Rate (%)</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Tax Rate (%)</Label>
                     <Input
                       type="number"
                       value={formData.taxRate}
                       onChange={(e) => setFormData({ ...formData, taxRate: parseFloat(e.target.value) || 0 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Discount (%)</Label>
+                    <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Discount (%)</Label>
                     <Input
                       type="number"
                       value={formData.discountRate}
                       onChange={(e) => setFormData({ ...formData, discountRate: parseFloat(e.target.value) || 0 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                 </div>
 
                 {/* Total Preview */}
-                <div className="p-3 rounded-lg flex justify-between items-center" style={{ background: '#1f1f1f', border: '1px solid #4d4d4d' }}>
+                <div className="p-3 rounded-lg flex justify-between items-center" style={{ background: '#1f2024', border: '1px solid #3b424a' }}>
                   <span className="text-sm font-bold text-white">Estimated Total:</span>
-                  <span className="text-lg font-bold" style={{ color: '#1ed760' }}>
+                  <span className="text-lg font-bold" style={{ color: '#d4d4d8' }}>
                     {formatCurrency(calculateTotal(), formData.currency)}
                   </span>
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Terms & Conditions</Label>
+                  <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Terms & Conditions</Label>
                   <Textarea
                     value={formData.terms}
                     onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
                     className="text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     rows={2}
                     placeholder="Payment terms, revisions policy, milestones..."
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-bold" style={{ color: '#b3b3b3' }}>Notes</Label>
+                  <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Notes</Label>
                   <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     className="text-white"
-                    style={{ background: '#1f1f1f', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
                     rows={2}
                     placeholder="Internal notes or special instructions..."
                   />
@@ -663,7 +664,7 @@ export default function ProposalsPage() {
                 <Button
                   variant="ghost"
                   onClick={() => setIsAddDialogOpen(false)}
-                  style={{ color: '#b3b3b3' }}
+                  style={{ color: '#939ea9' }}
                 >
                   Cancel
                 </Button>
@@ -671,7 +672,7 @@ export default function ProposalsPage() {
                   onClick={handleAddProposal}
                   disabled={saving}
                   className="font-bold text-sm"
-                  style={{ background: '#1ed760', color: '#000', borderRadius: '9999px' }}
+                  style={{ background: '#d4d4d8', color: '#000', borderRadius: '9999px' }}
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create Proposal'}
                 </Button>
@@ -681,80 +682,25 @@ export default function ProposalsPage() {
         </div>
       </div>
 
-      {/* Summary Cards */}
-      {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <DollarSign className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
-                Total Pipeline Value
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">{formatCurrency(summary.total)}</div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>{summary.count} proposals total</p>
-            </CardContent>
-          </Card>
-
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <CheckCircle className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
-                Accepted Deals
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">{summary.accepted}</div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>Win rate: {summary.winRate}%</p>
-            </CardContent>
-          </Card>
-
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <Clock className="w-4 h-4 mr-2" style={{ color: '#f59e0b' }} />
-                Pending Review
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">{summary.pending}</div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>Awaiting decision</p>
-            </CardContent>
-          </Card>
-
-          <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-white flex items-center text-sm font-bold">
-                <TrendingUp className="w-4 h-4 mr-2" style={{ color: '#3b82f6' }} />
-                Conversion Rate
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white">{summary.winRate}%</div>
-              <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>Close velocity</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <RuneyPageOverview kind="proposals" records={proposals} />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: '#b3b3b3' }} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: '#939ea9' }} />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-12 pl-10 text-white"
-            style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+            style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
             placeholder="Search proposals by title, client, or number..."
           />
         </div>
         <select
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
-          className="h-12 px-4 text-white min-w-[200px]"
-          style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}
+          className="h-10 w-full min-w-0 px-3 text-white sm:w-auto sm:min-w-[180px]"
+          style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
         >
           <option value="all">All Statuses</option>
           <option value="draft">Draft</option>
@@ -767,20 +713,20 @@ export default function ProposalsPage() {
       </div>
 
       {/* Proposals List */}
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardContent className="p-0">
           {filteredProposals.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileText className="w-12 h-12 mb-4" style={{ color: '#4d4d4d' }} />
+              <FileText className="w-12 h-12 mb-4" style={{ color: '#3b424a' }} />
               <p className="text-lg font-bold text-white">No proposals found</p>
-              <p className="text-sm" style={{ color: '#b3b3b3' }}>
+              <p className="text-sm" style={{ color: '#939ea9' }}>
                 {searchQuery || selectedStatus !== 'all'
                   ? 'No proposals match your current filters.'
                   : 'Create your first proposal to start winning more business.'}
               </p>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: '#4d4d4d' }}>
+            <div className="divide-y" style={{ borderColor: '#3b424a' }}>
               {filteredProposals.map((proposal) => {
                 const StatusIcon = getStatusIcon(proposal.status);
                 const statusColor = getStatusColor(proposal.status);
@@ -817,7 +763,7 @@ export default function ProposalsPage() {
                               <Badge
                                 variant="outline"
                                 className="text-[10px] px-1.5"
-                                style={{ background: 'rgba(30,215,96,0.15)', color: '#1ed760', border: '1px solid rgba(30,215,96,0.3)' }}
+                                style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
                               >
                                 <Sparkles className="w-3 h-3 mr-0.5" />
                                 AI
@@ -836,10 +782,10 @@ export default function ProposalsPage() {
                             >
                               {proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1)}
                             </Badge>
-                            <span className="text-xs" style={{ color: '#b3b3b3' }}>
+                            <span className="text-xs" style={{ color: '#939ea9' }}>
                               {proposal.proposalNum || proposal.proposalNumber || 'PROP'}
                             </span>
-                            <span className="text-xs" style={{ color: '#b3b3b3' }}>
+                            <span className="text-xs" style={{ color: '#939ea9' }}>
                               for {proposal.clientName}
                             </span>
                             {isExpired && (
@@ -860,7 +806,7 @@ export default function ProposalsPage() {
                         <div className="text-right">
                           <p className="text-lg font-bold text-white">{formatCurrency(proposal.amount, proposal.currency)}</p>
                           {validUntilLabel && (
-                            <p className="text-xs" style={{ color: '#b3b3b3' }}>
+                            <p className="text-xs" style={{ color: '#939ea9' }}>
                               {validUntilLabel}
                             </p>
                           )}
@@ -884,7 +830,7 @@ export default function ProposalsPage() {
                                 size="icon"
                                 onClick={() => handleStatusChange(proposal.id, 'accepted')}
                                 title="Mark as accepted"
-                                style={{ color: '#1ed760' }}
+                                style={{ color: '#d4d4d8' }}
                               >
                                 <CheckCircle className="w-4 h-4" />
                               </Button>
@@ -903,7 +849,7 @@ export default function ProposalsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDeleteProposal(proposal.id)}
-                            style={{ color: '#b3b3b3' }}
+                            style={{ color: '#939ea9' }}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -913,9 +859,9 @@ export default function ProposalsPage() {
                     {proposal.aiSummary && (
                       <div
                         className="mt-3 p-3 rounded-lg text-sm"
-                        style={{ background: 'rgba(30,215,96,0.05)', border: '1px solid rgba(30,215,96,0.15)' }}
+                        style={{ background: 'rgba(212,212,216,0.05)', border: '1px solid rgba(212,212,216,0.15)' }}
                       >
-                        <p style={{ color: '#b3b3b3' }}>{proposal.aiSummary}</p>
+                        <p style={{ color: '#939ea9' }}>{proposal.aiSummary}</p>
                       </div>
                     )}
                   </div>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,10 +19,10 @@ export const RecentInvoices = React.memo(({
   getStatusColor
 }: RecentInvoicesProps) => {
   return (
-    <Card className="card-dark-mist">
+    <Card className="linear-card">
       <CardHeader>
         <CardTitle className="text-white">Recent Invoices</CardTitle>
-        <CardDescription className="text-dark-muted">Your 5 most recently created invoices.</CardDescription>
+        <CardDescription className="text-[#939ea9]">Your 5 most recently created invoices.</CardDescription>
       </CardHeader>
       <CardContent>
         {recentInvoices.length > 0 ? (
@@ -37,15 +37,15 @@ export const RecentInvoices = React.memo(({
                     <div className="relative flex space-x-3 items-start">
                       <div>
                         <span className={`h-8 w-8 rounded-full flex items-center justify-center ring-4 ring-dark-bg bg-dark-border`}>
-                          <FileText className="h-4 w-4 text-dark-muted" />
+                          <FileText className="h-4 w-4 text-[#939ea9]" />
                         </span>
                       </div>
                       <div className="min-w-0 flex-1 pt-1.5">
                         <div className="flex justify-between items-center">
-                          <p className="text-sm text-dark-muted">
+                          <p className="text-sm text-[#939ea9]">
                             Invoice <span className="font-medium text-dark-primary">#{invoice.invoiceNumber}</span> to <span className="font-medium text-white">{invoice.clientName || "N/A"}</span>
                           </p>
-                          <time dateTime={invoice.createdAt} className="flex-shrink-0 text-xs text-dark-muted">{safeFormatDate(invoice.createdAt)}</time>
+                          <time dateTime={invoice.createdAt} className="flex-shrink-0 text-xs text-[#939ea9]">{safeFormatDate(invoice.createdAt)}</time>
                         </div>
                         <div className="mt-2 flex justify-between items-center">
                           <Badge className={`${getStatusColor(invoice.status)} text-xs font-semibold`}>{invoice.status}</Badge>
@@ -60,9 +60,9 @@ export const RecentInvoices = React.memo(({
           </div>
         ) : (
           <div className="text-center py-8">
-            <FileText className="mx-auto h-12 w-12 text-dark-muted" />
+            <FileText className="mx-auto h-12 w-12 text-[#939ea9]" />
             <h3 className="mt-2 text-sm font-medium text-white">No recent invoices</h3>
-            <p className="mt-1 text-sm text-dark-muted">Get started by creating a new invoice.</p>
+            <p className="mt-1 text-sm text-[#939ea9]">Get started by creating a new invoice.</p>
           </div>
         )}
       </CardContent>

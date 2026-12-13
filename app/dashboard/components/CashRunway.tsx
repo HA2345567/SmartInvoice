@@ -11,7 +11,7 @@ interface CashRunwayProps {
 
 export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
   const getStatusColor = (m: number) => {
-    if (m >= 6) return '#1ed760';
+    if (m >= 6) return '#d4d4d8';
     if (m >= 3) return '#f59e0b';
     return '#ef4444';
   };
@@ -35,16 +35,16 @@ export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
 
   if (loading) {
     return (
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardHeader className="pb-2">
           <CardTitle className="text-white flex items-center text-sm font-bold">
-            <Plane className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
+            <Plane className="w-4 h-4 mr-2" style={{ color: '#d4d4d8' }} />
             Cash Runway
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center h-20">
-            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: '#1ed760', borderTopColor: 'transparent' }} />
+            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: '#d4d4d8', borderTopColor: 'transparent' }} />
           </div>
         </CardContent>
       </Card>
@@ -52,7 +52,7 @@ export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
   }
 
   return (
-    <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+    <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
       <CardHeader className="pb-2">
         <CardTitle className="text-white flex items-center text-sm font-bold">
           <Plane className="w-4 h-4 mr-2" style={{ color }} />
@@ -65,7 +65,7 @@ export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
             <div className="text-4xl font-bold text-white">
               {months >= 999 ? '∞' : months.toFixed(1)}
             </div>
-            <div className="text-xs" style={{ color: '#b3b3b3' }}>
+            <div className="text-xs" style={{ color: '#939ea9' }}>
               {months >= 999 ? 'Unlimited' : 'months'}
             </div>
           </div>
@@ -75,7 +75,7 @@ export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
               <Icon className="w-4 h-4" />
               <span className="text-sm font-bold">{message}</span>
             </div>
-            <p className="text-xs" style={{ color: '#b3b3b3' }}>
+            <p className="text-xs" style={{ color: '#939ea9' }}>
               Based on current burn rate and revenue trends
             </p>
           </div>
@@ -89,13 +89,13 @@ export const CashRunway = React.memo(({ months, loading }: CashRunwayProps) => {
                 key={i}
                 className="flex-1 h-2 rounded-sm transition-colors"
                 style={{
-                  background: i < months ? '#1ed760' : '#1f1f1f',
+                  background: i < months ? '#d4d4d8' : '#1f2024',
                   opacity: i < months ? 1 : 0.5,
                 }}
               />
             ))}
           </div>
-          <div className="flex justify-between mt-1 text-[10px]" style={{ color: '#b3b3b3' }}>
+          <div className="flex justify-between mt-1 text-[10px]" style={{ color: '#939ea9' }}>
             <span>0</span>
             <span>3</span>
             <span>6</span>

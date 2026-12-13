@@ -31,7 +31,7 @@ export const AIRecommendations = React.memo(({ recommendations, loading }: AIRec
     switch (priority) {
       case 'high': return '#ef4444';
       case 'medium': return '#f59e0b';
-      default: return '#1ed760';
+      default: return '#d4d4d8';
     }
   };
 
@@ -39,22 +39,22 @@ export const AIRecommendations = React.memo(({ recommendations, loading }: AIRec
     switch (priority) {
       case 'high': return 'rgba(239,68,68,0.1)';
       case 'medium': return 'rgba(245,158,11,0.1)';
-      default: return 'rgba(30,215,96,0.1)';
+      default: return 'rgba(212,212,216,0.1)';
     }
   };
 
   if (loading) {
     return (
-      <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardHeader className="pb-2">
           <CardTitle className="text-white flex items-center text-sm font-bold">
-            <Sparkles className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
+            <Sparkles className="w-4 h-4 mr-2" style={{ color: '#d4d4d8' }} />
             AI Recommendations
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center h-24">
-            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: '#1ed760', borderTopColor: 'transparent' }} />
+            <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: '#d4d4d8', borderTopColor: 'transparent' }} />
           </div>
         </CardContent>
       </Card>
@@ -62,19 +62,19 @@ export const AIRecommendations = React.memo(({ recommendations, loading }: AIRec
   }
 
   return (
-    <Card style={{ background: '#181818', border: '1px solid #4d4d4d', borderRadius: '8px' }}>
+    <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
       <CardHeader className="pb-2">
         <CardTitle className="text-white flex items-center text-sm font-bold">
-          <Sparkles className="w-4 h-4 mr-2" style={{ color: '#1ed760' }} />
+          <Sparkles className="w-4 h-4 mr-2" style={{ color: '#d4d4d8' }} />
           AI Recommendations
         </CardTitle>
       </CardHeader>
       <CardContent>
         {recommendations.length === 0 ? (
           <div className="text-center py-6">
-            <CheckCircle className="w-10 h-10 mx-auto mb-3" style={{ color: '#1ed760' }} />
+            <CheckCircle className="w-10 h-10 mx-auto mb-3" style={{ color: '#d4d4d8' }} />
             <p className="text-sm font-bold text-white">All caught up!</p>
-            <p className="text-xs mt-1" style={{ color: '#b3b3b3' }}>No urgent actions needed right now</p>
+            <p className="text-xs mt-1" style={{ color: '#939ea9' }}>No urgent actions needed right now</p>
           </div>
         ) : (
           <div className="space-y-3">

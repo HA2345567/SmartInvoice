@@ -98,9 +98,9 @@ export function AiChatbot() {
                 }),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
-            if (!response.ok) throw new Error(data.error || 'Failed to fetch response');
+            if (!response.ok) throw new Error(data?.error || 'Failed to fetch response');
 
             const botResponse: Message = {
                 id: (Date.now() + 1).toString(),
@@ -126,7 +126,24 @@ export function AiChatbot() {
     };
 
     const handleCreateInvoice = async (draft: InvoiceDraft, messageId: string) => {
-        if (!session?.access_token) return;
+        if (!session?.access_token) {
+            setMessages(prev => [...prev, {
+                id: Date.now().toString(),
+                role: 'assistant',
+                content: 'Please sign in to save this invoice draft to your account.',
+                timestamp: new Date(),
+            }]);
+            return;
+        }
+        if (!draft.clientEmail?.trim() || !Array.isArray(draft.items) || draft.items.length === 0) {
+            setMessages(prev => [...prev, {
+                id: Date.now().toString(),
+                role: 'assistant',
+                content: 'To create an invoice draft, I still need a client email and at least one line item.',
+                timestamp: new Date(),
+            }]);
+            return;
+        }
         setCreatingInvoiceId(messageId);
 
         try {
@@ -152,10 +169,10 @@ export function AiChatbot() {
                 }),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                throw new Error(data.error || 'Failed to create invoice');
+                throw new Error(data?.error || 'Failed to create invoice');
             }
 
             const invoiceNumber = data.invoice?.invoiceNumber || data.invoice?.invoicenumber || 'created';
@@ -173,17 +190,22 @@ export function AiChatbot() {
             }));
         } catch (error: any) {
             console.error('Create Invoice Error:', error);
-            alert(error.message || 'Failed to create invoice.');
+            setMessages(prev => [...prev, {
+                id: Date.now().toString(),
+                role: 'assistant',
+                content: error?.message || 'Failed to create invoice.',
+                timestamp: new Date(),
+            }]);
         } finally {
             setCreatingInvoiceId(null);
         }
     };
 
     const calculateDraftTotal = (draft: InvoiceDraft) => {
-        const subtotal = (draft.items || []).reduce((sum, item) => sum + (item.quantity * item.rate), 0);
-        const discountAmount = draft.discountRate ? (subtotal * draft.discountRate) / 100 : 0;
+        const subtotal = (draft.items || []).reduce((sum, item) => sum + ((Number(item.quantity) || 0) * (Number(item.rate) || 0)), 0);
+        const discountAmount = draft.discountRate ? (subtotal * (Number(draft.discountRate) || 0)) / 100 : 0;
         const subtotalAfterDiscount = subtotal - discountAmount;
-        const taxAmount = draft.taxRate ? (subtotalAfterDiscount * draft.taxRate) / 100 : 0;
+        const taxAmount = draft.taxRate ? (subtotalAfterDiscount * (Number(draft.taxRate) || 0)) / 100 : 0;
         return subtotalAfterDiscount + taxAmount;
     };
 

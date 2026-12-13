@@ -1,12 +1,15 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { invoiceAdjustments, adjustmentCurrency } from '@/lib/invoice-adjustments';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
@@ -15,17 +18,15 @@ import { Plus, Trash2, Save, Eye, Send, CircleAlert as AlertCircle, User, FileTe
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import jsPDF from 'jspdf';
-import { PremiumPDFGenerator } from '@/lib/pdf-generator';
-import { AiClientSelector } from '@/components/ai/smart-inputs/AiClientSelector';
-import { AiInvoiceDescription } from '@/components/ai/smart-inputs/AiInvoiceDescription';
-import TemplateSelector from '@/components/invoices/TemplateSelector';
-import InvoiceRenderer from '@/components/invoices/templates/InvoiceRenderer';
+import {useWorkspaceProfile} from '@/hooks/useWorkspaceProfile';
 import { InvoiceItem, Client } from '@/types/invoice';
 
 // Modular Sub-components
 import { SpecializedFields } from './components/SpecializedFields';
 import { ThemeSelector } from './components/ThemeSelector';
+import { DESIGN_STYLES } from '@/components/invoices/config/styleConfig';
+import { getThemeColorScheme } from '@/components/invoices/config/designTokens';
+import { MacIcon } from '@/components/ui/mac-icon';
 import { ProfessionalFeatures } from './components/ProfessionalFeatures';
 import { InvoiceFormHeader } from './components/InvoiceFormHeader';
 import { InvoiceDetailsCard } from './components/InvoiceDetailsCard';
@@ -33,14 +34,24 @@ import { ClientInformationCard } from './components/ClientInformationCard';
 import { InvoiceItemsCard } from './components/InvoiceItemsCard';
 import { AdditionalInfoCard } from './components/AdditionalInfoCard';
 import { InvoiceSidebarCards } from './components/InvoiceSidebarCards';
-import { PreviewDialogs } from './components/PreviewDialogs';
+import { LivePreviewPane } from './components/LivePreviewPane';
+import { RuneyInvoiceWorkspace } from './components/RuneyInvoiceWorkspace';
+
+const PreviewDialogs = dynamic(
+  () => import('./components/PreviewDialogs').then((mod) => mod.PreviewDialogs),
+  { ssr: false }
+);
 
 
 export default function CreateInvoice() {
   const { toast } = useToast();
   const router = useRouter();
   const { session, user } = useAuth();
+  const workspaceProfile=useWorkspaceProfile(user?.id);
+  const seller=workspaceProfile.owner;
+  const sellerDefaultsApplied=useRef(false);
   const [loading, setLoading] = useState(false);
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
 
   const getEffectiveToken = useCallback(() => {
@@ -55,22 +66,26 @@ export default function CreateInvoice() {
   const [itemSuggestions, setItemSuggestions] = useState<any[]>([]);
   const [showPreviewDialog, setShowPreviewDialog] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const pdfExportBusy = useRef(false);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
 
-  // Theme configuration
-  const themeSchemes = useMemo(() => ({
-    'ultra-luxury': { primary: '#000000', secondary: '#333333', accent: '#666666', background: '#ffffff' },
-    'microsoft': { primary: '#0078D4', secondary: '#605E5C', accent: '#F3F2F1', background: '#ffffff' },
-    'amazon': { primary: '#FF9900', secondary: '#111111', accent: '#232F3E', background: '#ffffff' },
-    'financial': { primary: '#000000', secondary: '#1A1A1A', accent: '#FFFFFF', background: '#ffffff' },
-    'creative-agency': { primary: '#EC008C', secondary: '#000000', accent: '#F5F5F5', background: '#ffffff' },
-    'professional-services': { primary: '#002147', secondary: '#868E96', accent: '#F8F9FA', background: '#ffffff' }
-  }), []);
+  // Theme configuration derived from unified design tokens
+  const themeSchemes = useMemo(() => {
+    const schemes: Record<string, { primary: string; secondary: string; accent: string; background: string }> = {};
+    for (const style of DESIGN_STYLES) {
+      schemes[style.id] = getThemeColorScheme(style.id);
+    }
+    return schemes;
+  }, []);
 
   const [invoiceData, setInvoiceData] = useState({
     invoiceNumber: '',
     date: new Date().toISOString().split('T')[0],
     dueDate: '',
+    companyName: '',
+    companyEmail: '',
+    companyAddress: '',
+    companyGST: '',
     clientName: '',
     clientEmail: '',
     clientCompany: '',
@@ -84,6 +99,10 @@ export default function CreateInvoice() {
     terms: 'Payment due within 30 days',
     taxRate: 0,
     discountRate: 0,
+    shippingAmount: 0,
+    withholdingRate: 0,
+    showSignature: false,
+    signatureName: '',
     paymentLink: '',
     theme: 'ultra-luxury' as any,
     customColors: themeSchemes['ultra-luxury'],
@@ -159,15 +178,37 @@ export default function CreateInvoice() {
     const discountAmount = invoiceData.discountRate ? (subtotal * invoiceData.discountRate) / 100 : 0;
     const subtotalAfterDiscount = subtotal - discountAmount;
     const taxAmount = invoiceData.taxRate ? (subtotalAfterDiscount * invoiceData.taxRate) / 100 : 0;
-    const total = subtotalAfterDiscount + taxAmount;
+    const {total} = invoiceAdjustments(subtotal, discountAmount, taxAmount, adjustmentCurrency(invoiceData.clientCurrency || 'USD'), invoiceData.shippingAmount, invoiceData.withholdingRate);
     return { subtotal, discountAmount, taxAmount, total };
-  }, [invoiceData.items, invoiceData.discountRate, invoiceData.taxRate]);
+  }, [invoiceData.items, invoiceData.discountRate, invoiceData.taxRate, invoiceData.shippingAmount, invoiceData.withholdingRate, invoiceData.clientCurrency]);
+
+  useEffect(()=>{
+    if(!seller||sellerDefaultsApplied.current||new URLSearchParams(window.location.search).has('edit'))return;
+    sellerDefaultsApplied.current=true;
+    const invoicing=workspaceProfile.preferences.find(record=>record.id==='invoicing')?.values||{};
+    setInvoiceData(previous=>({...previous,
+      companyName:previous.companyName||seller.company||seller.name||'',
+      companyEmail:previous.companyEmail||seller.email||'',
+      companyAddress:previous.companyAddress||seller.companyAddress||'',
+      companyGST:previous.companyGST||seller.companyGST||'',
+      companyPhone:(previous as any).companyPhone||seller.companyPhone||'',
+      companyWebsite:(previous as any).companyWebsite||seller.companyWebsite||'',
+      companyLogo:previous.companyLogo||seller.businessLogo||'',
+      notes:previous.notes==='Thank you for your business!'?String(invoicing.Notes??seller.defaultNotes??previous.notes):previous.notes,
+      terms:previous.terms==='Payment due within 30 days'?seller.defaultTerms||previous.terms:previous.terms,
+      taxRate:previous.taxRate||Number(invoicing['Default Tax Rate (%)']??seller.defaultTaxRate??0),
+      clientCurrency:previous.clientCurrency==='$'?seller.currency||previous.clientCurrency:previous.clientCurrency,
+    }));
+  },[seller,workspaceProfile.preferences]);
 
   const fetchClients = useCallback(async () => {
     try {
       const token = getEffectiveToken();
-      const headers: Record<string, string> = { 'Cache-Control': 'no-cache' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (!token) return;
+      const headers: Record<string, string> = {
+        'Cache-Control': 'no-cache',
+        Authorization: `Bearer ${token}`,
+      };
 
       const response = await fetch('/api/clients', {
         headers,
@@ -185,8 +226,17 @@ export default function CreateInvoice() {
   const generateInvoiceNumber = useCallback(async () => {
     try {
       const token = getEffectiveToken();
-      const headers: Record<string, string> = { 'Cache-Control': 'no-cache' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (!token) {
+        setInvoiceData(prev => ({
+          ...prev,
+          invoiceNumber: prev.invoiceNumber || `INV-${Date.now().toString().slice(-6)}`
+        }));
+        return;
+      }
+      const headers: Record<string, string> = {
+        'Cache-Control': 'no-cache',
+        Authorization: `Bearer ${token}`,
+      };
 
       const response = await fetch('/api/invoices/generate-number', {
         headers,
@@ -220,7 +270,56 @@ export default function CreateInvoice() {
     if (savedType) {
       setInvoiceData(prev => ({ ...prev, invoiceType: savedType as any }));
     }
-  }, [fetchClients, generateInvoiceNumber]);
+
+    // Apply ?edit=<id> or ?theme=<id> when coming from invoices list / showcase
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const editId = params.get('edit');
+      if (editId) {
+        setEditingInvoiceId(editId);
+        const token = getEffectiveToken();
+        if (token) {
+          fetch(`/api/invoices/${encodeURIComponent(editId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: 'include',
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((inv) => {
+              if (inv) {
+                setClientSearch(inv.clientName || '');
+                setInvoiceData((prev) => ({
+                  ...prev,
+                  ...inv,
+                  items: Array.isArray(inv.items) && inv.items.length > 0 ? inv.items : prev.items,
+                }));
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      const requestedTheme = params.get('theme') as keyof typeof themeSchemes | null;
+      if (requestedTheme && themeSchemes[requestedTheme]) {
+        setInvoiceData(prev => ({
+          ...prev,
+          theme: requestedTheme as any,
+          customColors: themeSchemes[requestedTheme],
+        }));
+      }
+
+      const pendingDraft = sessionStorage.getItem('pending_invoice_draft');
+      if (pendingDraft) {
+        try {
+          const parsed = JSON.parse(pendingDraft);
+          setClientSearch(parsed.clientName || '');
+          setInvoiceData(prev => ({ ...prev, ...parsed }));
+          sessionStorage.removeItem('pending_invoice_draft');
+        } catch {
+          // ignore malformed draft
+        }
+      }
+    }
+  }, [fetchClients, generateInvoiceNumber, getEffectiveToken, themeSchemes]);
 
   useEffect(() => {
     if (invoiceData.date && !invoiceData.dueDate) {
@@ -232,6 +331,22 @@ export default function CreateInvoice() {
       }));
     }
   }, [invoiceData.date]);
+
+  // Warn before leaving with unsaved invoice data
+  useEffect(() => {
+    const hasUnsavedInput =
+      Boolean(invoiceData.clientName?.trim()) ||
+      Boolean(invoiceData.clientEmail?.trim()) ||
+      invoiceData.items.some((it) => Boolean(it.description?.trim()) || Number(it.rate) > 0);
+    if (!hasUnsavedInput) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [invoiceData.clientName, invoiceData.clientEmail, invoiceData.items]);
 
   const fetchItemSuggestions = async (query: string) => {
     if (query.length < 2) {
@@ -335,19 +450,29 @@ export default function CreateInvoice() {
     return null;
   }, [invoiceData]);
 
-  const handlePreviewInModal = useCallback(() => {
+  const handlePreviewInModal = () => { void handlePreview(); };
+
+  const handleSave = async (status: 'draft' | 'sent' = 'draft') => {
+    if(user&&(!seller||workspaceProfile.error||workspaceProfile.role==='viewer')){
+      toast({title:'Workspace unavailable',description:workspaceProfile.error||(workspaceProfile.role==='viewer'?'Viewers cannot create or change workspace invoices.':'Wait for your workspace seller details to load.'),variant:'destructive'});return;
+    }
     const error = validateForm();
     if (error) {
       toast({ title: 'Validation Error', description: error, variant: 'destructive' });
       return;
     }
-    setShowPreviewDialog(true);
-  }, [validateForm, toast]);
 
-  const handleSave = async (status: 'draft' | 'sent' = 'draft') => {
-    const error = validateForm();
-    if (error) {
-      toast({ title: 'Validation Error', description: error, variant: 'destructive' });
+    if (!user) {
+      try {
+        sessionStorage.setItem('pending_invoice_draft', JSON.stringify(invoiceData));
+      } catch {
+        // ignore storage quota errors
+      }
+      toast({
+        title: 'Sign in required',
+        description: 'You can download PDFs without an account. Sign in or sign up to save or send invoices.',
+      });
+      router.push('/auth/login?redirect=/dashboard/create');
       return;
     }
 
@@ -357,8 +482,11 @@ export default function CreateInvoice() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const response = await fetch('/api/invoices', {
-        method: 'POST',
+      const endpoint = editingInvoiceId
+        ? `/api/invoices/${encodeURIComponent(editingInvoiceId)}`
+        : '/api/invoices';
+      const response = await fetch(endpoint, {
+        method: editingInvoiceId ? 'PUT' : 'POST',
         headers,
         credentials: 'include',
         body: JSON.stringify({
@@ -367,13 +495,25 @@ export default function CreateInvoice() {
           discountAmount: totals.discountAmount,
           taxAmount: totals.taxAmount,
           amount: totals.total,
-          status,
+          status: 'draft',
         }),
       });
 
       if (response.ok) {
         const result = await response.json();
-        toast({ title: 'Success', description: result.message || `Invoice ${status === 'sent' ? 'created & sent' : 'saved as draft'} successfully` });
+        const savedId = result.invoice?.id || editingInvoiceId;
+        if (savedId) {
+          setEditingInvoiceId(savedId);
+          window.history.replaceState(null, '', '/dashboard/create?edit=' + encodeURIComponent(savedId));
+        }
+        if (status === 'sent' && savedId) {
+          const sent = await fetch('/api/invoices/' + encodeURIComponent(savedId) + '/send', {method:'POST',headers,credentials:'include'});
+          const delivery = await sent.json();
+          if (!sent.ok) throw new Error(delivery.error || 'Invoice saved, but email delivery failed. You can retry from this draft.');
+          toast({title:'Invoice sent',description:delivery.message || 'Your invoice has been emailed to the client.'});
+        } else {
+          toast({title:'Draft saved',description:'Your invoice is saved in your workspace.'});
+        }
         router.push('/dashboard/invoices');
       } else {
         const data = await response.json();
@@ -386,226 +526,54 @@ export default function CreateInvoice() {
     }
   };
 
-  const handlePreview = async () => {
+  const exportSelectedInvoice = async (preview = false) => {
+    if (pdfExportBusy.current) return;
     const error = validateForm();
-    if (error) {
-      toast({ title: 'Validation Error', description: error, variant: 'destructive' });
-      return;
-    }
-
+    if (error) { toast({ title: 'Validation Error', description: error, variant: 'destructive' }); return; }
+    const paper = document.querySelector<HTMLElement>('[data-invoice-paper]');
+    if (!paper) { toast({title:'Invoice unavailable',description:'Wait for the invoice to finish loading.',variant:'destructive'});return; }
+    pdfExportBusy.current = true;
     setPreviewLoading(true);
     try {
-      const tempInvoiceData = {
-        ...invoiceData,
-        subtotal: totals.subtotal,
-        discountAmount: totals.discountAmount,
-        taxAmount: totals.taxAmount,
-        amount: totals.total,
-      };
-
-      const token = getEffectiveToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const response = await fetch('/api/invoices/preview', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(tempInvoiceData),
-      });
-
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `preview-${invoiceData.invoiceType}-${invoiceData.invoiceNumber}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      } else {
-        throw new Error('Failed to generate preview');
-      }
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    } finally {
-      setPreviewLoading(false);
-    }
+      toast({title:'Generating PDF',description:'Preparing your selected invoice design…'});
+      const {createSelectedInvoicePdf,downloadInvoicePdf} = await import('@/lib/invoice-canvas-pdf');
+      const blob = await createSelectedInvoicePdf(paper);
+      const name = String(invoiceData.invoiceNumber || 'draft').replace(/[^a-zA-Z0-9_-]/g,'-');
+      downloadInvoicePdf(blob, (preview ? 'preview-' : 'invoice-') + name + '.pdf');
+      toast({title:'PDF ready',description:'Your selected invoice design has been downloaded.'});
+    } catch(error: any) {
+      toast({title:'PDF export failed',description:error.message || 'Please try again.',variant:'destructive'});
+    } finally {pdfExportBusy.current = false;setPreviewLoading(false);}
   };
-
-  const handleSimplePDF = () => {
-    const error = validateForm();
-    if (error) {
-      toast({ title: 'Validation Error', description: error, variant: 'destructive' });
-      return;
-    }
-
-    try {
-      toast({ title: 'Generating PDF', description: 'Your PDF is being generated...' });
-      const generator = new PremiumPDFGenerator();
-      const pdfBuffer = generator.generatePDF({
-        invoiceNumber: invoiceData.invoiceNumber || 'INV-0001',
-        date: invoiceData.date,
-        dueDate: invoiceData.dueDate,
-        clientName: invoiceData.clientName,
-        clientEmail: invoiceData.clientEmail,
-        clientCompany: invoiceData.clientCompany,
-        clientAddress: invoiceData.clientAddress,
-        clientGST: invoiceData.clientGST,
-        clientCurrency: invoiceData.clientCurrency || '$',
-        items: invoiceData.items,
-        notes: invoiceData.notes,
-        terms: invoiceData.terms,
-        subtotal: totals.subtotal,
-        taxAmount: totals.taxAmount,
-        discountAmount: totals.discountAmount,
-        amount: totals.total,
-        taxRate: invoiceData.taxRate,
-        discountRate: invoiceData.discountRate,
-        paymentLink: invoiceData.paymentLink,
-        companyName: user?.company || 'SmartInvoice',
-        companyAddress: (user as any)?.companyAddress || '',
-        companyGST: (user as any)?.companyGST || '',
-        companyEmail: user?.email || '',
-        companyLogo: invoiceData.companyLogo || undefined,
-        whiteLabelMode: invoiceData.whiteLabelMode || false,
-        theme: invoiceData.theme || 'ultra-luxury',
-        invoiceType: invoiceData.invoiceType || 'sales',
-        customColors: invoiceData.customColors
-      });
-
-      const blob = new Blob([pdfBuffer as BlobPart], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `invoice-${invoiceData.invoiceNumber || 'draft'}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      toast({ title: 'Success!', description: 'Invoice PDF downloaded successfully.' });
-    } catch (e: any) {
-      console.error('PDF Download Error:', e);
-      toast({ title: 'Error', description: 'Failed to generate PDF invoice.', variant: 'destructive' });
-    }
-  };
+  const handlePreview = async () => { await exportSelectedInvoice(true); };
+  const handleSimplePDF = async () => { await exportSelectedInvoice(); };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
-      <InvoiceFormHeader
-        setShowTemplateDialog={setShowTemplateDialog}
-        handleSimplePDF={handleSimplePDF}
+    <div className="pb-10">
+      {user&&workspaceProfile.error&&<p role="alert" className="mx-4 my-3 rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-xs text-red-200">{workspaceProfile.error} Invoice saving is paused until the active workspace details can be loaded.</p>}
+      {workspaceProfile.role==='viewer'&&<p role="status" className="mx-4 my-3 rounded-xl border border-white/10 p-3 text-xs text-zinc-300">Viewer access: you can review and download invoices. An editor or owner must save changes.</p>}
+      <RuneyInvoiceWorkspace
+        invoiceData={invoiceData}
+        setInvoiceData={setInvoiceData}
+        clients={clients}
+        selectClient={selectClient}
+        clientSearch={clientSearch}
+        handleClientSearch={handleClientSearch}
+        addItem={addItem}
+        updateItem={updateItem}
+        removeItem={removeItem}
+        totals={totals}
+        themeSchemes={themeSchemes}
+        user={user?seller||{}:null}
+        readOnly={workspaceProfile.role==='viewer'}
+        loading={loading||Boolean(user&&(!seller||workspaceProfile.loading||workspaceProfile.error))}
+        previewLoading={previewLoading}
         handleSave={handleSave}
-        loading={loading}
+        handleSimplePDF={handleSimplePDF}
+        handlePreview={handlePreview}
+        handlePreviewInModal={handlePreviewInModal}
+        openTemplates={() => setShowTemplateDialog(true)}
       />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          <InvoiceDetailsCard invoiceData={invoiceData} setInvoiceData={setInvoiceData} />
-
-          <SpecializedFields
-            invoiceType={invoiceData.invoiceType}
-            invoiceData={invoiceData}
-            setInvoiceData={setInvoiceData}
-          />
-
-          <Card className="card-green-mist animate-slide-in border-green-500/30" style={{ animationDelay: '0.03s' }}>
-            <CardContent className="p-4">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-green-muted font-bold">Document / Invoice Format</p>
-                    <Select
-                      value={invoiceData.invoiceType}
-                      onValueChange={(val: any) => {
-                        sessionStorage.setItem('invoiceType', val);
-                        setInvoiceData(prev => ({ ...prev, invoiceType: val }));
-                      }}
-                    >
-                      <SelectTrigger className="h-7 text-xs bg-transparent border-0 p-0 text-white font-extrabold capitalize focus:ring-0">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
-                        <SelectItem value="sales">Sales Invoice</SelectItem>
-                        <SelectItem value="proforma">Proforma Invoice</SelectItem>
-                        <SelectItem value="interim">Interim Invoice</SelectItem>
-                        <SelectItem value="final">Final Invoice</SelectItem>
-                        <SelectItem value="recurring">Recurring Invoice</SelectItem>
-                        <SelectItem value="credit-note">Credit Note</SelectItem>
-                        <SelectItem value="past-due">Past Due Invoice</SelectItem>
-                        <SelectItem value="commercial">Commercial Invoice</SelectItem>
-                        <SelectItem value="tax">Tax Invoice (VAT/GST)</SelectItem>
-                        <SelectItem value="timesheet">Timesheet Invoice</SelectItem>
-                        <SelectItem value="retainer">Retainer Invoice</SelectItem>
-                        <SelectItem value="expense">Expense Report</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.push('/dashboard/create/select-type')}
-                  className="btn-green-secondary text-xs h-8 px-3"
-                >
-                  Visual Selector
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <ThemeSelector
-            invoiceData={invoiceData}
-            setInvoiceData={setInvoiceData}
-            themeSchemes={themeSchemes}
-          />
-
-          <ProfessionalFeatures
-            user={user}
-            token={getEffectiveToken()}
-            invoiceData={invoiceData}
-            setInvoiceData={setInvoiceData}
-            loading={loading}
-            setLoading={setLoading}
-            toast={toast}
-          />
-
-          <ClientInformationCard
-            invoiceData={invoiceData}
-            setInvoiceData={setInvoiceData}
-            clients={clients}
-            selectClient={selectClient}
-            clientSearch={clientSearch}
-            handleClientSearch={handleClientSearch}
-          />
-
-          <InvoiceItemsCard
-            invoiceData={invoiceData}
-            addItem={addItem}
-            updateItem={updateItem}
-            removeItem={removeItem}
-            fetchItemSuggestions={fetchItemSuggestions}
-            itemSuggestions={itemSuggestions}
-            setItemSuggestions={setItemSuggestions}
-          />
-
-          <AdditionalInfoCard invoiceData={invoiceData} setInvoiceData={setInvoiceData} />
-        </div>
-
-        <InvoiceSidebarCards
-          invoiceData={invoiceData}
-          setInvoiceData={setInvoiceData}
-          totals={totals}
-          handlePreviewInModal={handlePreviewInModal}
-          handlePreview={handlePreview}
-          loading={loading}
-          previewLoading={previewLoading}
-        />
-      </div>
 
       <PreviewDialogs
         showPreviewDialog={showPreviewDialog}
