@@ -3,7 +3,7 @@
 import { invoicePageSlices } from './invoice-pagination';
 
 const PAPER_WIDTH=760;
-const MIN_FIT_SCALE=0.85;
+const MIN_FIT_SCALE=0.78;
 
 function copyPresentation(source:HTMLElement,target:HTMLElement,view:Window){
   const style=view.getComputedStyle(source);
@@ -122,7 +122,7 @@ export async function createSelectedInvoicePdf(paper:HTMLElement):Promise<Blob>{
         const rect=clonedPaper.getBoundingClientRect();
         const view=clonedDocument.defaultView!;
         background=view.getComputedStyle(clonedPaper).backgroundColor||'#ffffff';
-        blocks=Array.from(clonedPaper.querySelectorAll<HTMLElement>('tr,.design-totals,.classic-invoice-totals,.invoice-parties > section,.design-parties > section,.classic-invoice-parties > section,.design-document-footer > section,.classic-invoice-notes,.invoice-paper-content > section,.invoice-paper-content .group.grid')).map(element=>{
+        blocks=Array.from(clonedPaper.querySelectorAll<HTMLElement>('tr,.design-totals,.classic-invoice-totals,.invoice-signature-section,.design-signature,.invoice-parties > section,.design-parties > section,.classic-invoice-parties > section,.design-document-footer > section,.classic-invoice-notes,.invoice-paper-content > section,.invoice-paper-content .group.grid')).map(element=>{
           const block=element.getBoundingClientRect();return {top:Math.max(0,block.top-rect.top),bottom:block.bottom-rect.top};
         });
       },
