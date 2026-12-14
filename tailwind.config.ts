@@ -11,16 +11,16 @@ const config: Config = {
   	extend: {
   		fontFamily: {
   			sans: [
-  				'Plus Jakarta Sans"',
+  				'"Plus Jakarta Sans"',
   				'sans-serif'
   			],
   			display: [
-  				'Archivo"',
-  				'Plus Jakarta Sans"',
+  				'"Archivo"',
+  				'"Plus Jakarta Sans"',
   				'sans-serif'
   			],
   			mono: [
-  				'JetBrains Mono"',
+  				'"JetBrains Mono"',
   				'monospace'
   			]
   		},
