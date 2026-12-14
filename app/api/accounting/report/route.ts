@@ -1,11 +1,12 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth-helpers';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
@@ -20,13 +21,10 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get('startDate') || new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0];
     const endDate = searchParams.get('endDate') || new Date().toISOString().split('T')[0];
 
-    const allInvoices = await DatabaseService.getInvoices(user.id);
-    const invoices = allInvoices.filter((inv: any) => {
-      const invDate = inv.date || '';
-      return invDate >= startDate && invDate <= endDate;
-    });
-
-    const dbExpenses = await DatabaseService.getExpenses(user.id);
+    const [invoices, dbExpenses] = await Promise.all([
+      DatabaseService.getInvoicesSummary(user.id, { startDate, endDate }),
+      DatabaseService.getExpenses(user.id),
+    ]);
     const expenses = (dbExpenses || [])
       .filter((e: any) => {
         const eDate = e.date || '';
@@ -90,8 +88,12 @@ export async function GET(request: NextRequest) {
       .slice(0, 10);
 
     // Balance Sheet (simplified)
+    const paidCash = (invoices || [])
+      .filter((i: any) => i.status === 'paid')
+      .reduce((sum: number, i: any) => sum + Number(i.amount) || 0, 0);
+
     const assets = {
-      cash: totalRevenue,
+      cash: paidCash,
       receivables: (invoices || [])
         .filter((i: any) => ['sent', 'overdue'].includes(i.status))
         .reduce((sum: number, i: any) => sum + Number(i.amount) || 0, 0),
@@ -176,3 +178,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to generate report' }, { status: 500 });
   }
 }
+
+export const GET=withWorkspaceAccess(GETHandler);

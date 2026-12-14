@@ -8,36 +8,42 @@ datasource db {
 }
 
 model User {
-  id                  String     @id @default(uuid())
-  email               String     @unique
-  password            String     @default("")
+  id                  String   @id @default(uuid())
+  email               String   @unique
+  password            String   @default("")
   name                String
   company             String?
   address             String?
   phone               String?
-  gstNumber           String?    @map("gstnumber")
-  currency            String?    @default("USD")
-  invoicePrefix       String?    @default("INV") @map("invoiceprefix")
-  defaultTerms        String?    @default("Payment due within 30 days") @map("defaultterms")
-  defaultNotes        String?    @default("Thank you for your business!") @map("defaultnotes")
-  defaultGstRate      Decimal?   @default(18) @map("defaultgstrate")
-  defaultTaxRate      Decimal?   @default(0) @map("defaulttaxrate")
-  emailNotifications  Boolean?   @default(true) @map("emailnotifications")
-  reminderEmails      Boolean?   @default(true) @map("reminderemails")
-  reminderDays        Int?       @default(7) @map("reminderdays")
-  autoGenerateNumbers Boolean?   @default(true) @map("autogeneratenumbers")
-  aiProvider          String?    @default("gemini") @map("aiprovider")
-  aiApiKey            String?    @map("aiapikey")
-  aiModel             String?    @default("gemini-2.0-flash") @map("aimodel")
-  aiBaseUrl           String?    @map("aibaseurl")
+  gstNumber           String?  @map("gstnumber")
+  currency            String?  @default("USD")
+  invoicePrefix       String?  @default("INV") @map("invoiceprefix")
+  defaultTerms        String?  @default("Payment due within 30 days") @map("defaultterms")
+  defaultNotes        String?  @default("Thank you for your business!") @map("defaultnotes")
+  defaultGstRate      Decimal? @default(18) @map("defaultgstrate")
+  defaultTaxRate      Decimal? @default(0) @map("defaulttaxrate")
+  emailNotifications  Boolean? @default(true) @map("emailnotifications")
+  reminderEmails      Boolean? @default(true) @map("reminderemails")
+  reminderDays        Int?     @default(7) @map("reminderdays")
+  autoGenerateNumbers Boolean? @default(true) @map("autogeneratenumbers")
+  aiProvider          String?  @default("gemini") @map("aiprovider")
+  aiApiKey            String?  @map("aiapikey")
+  aiModel             String?  @default("gemini-2.0-flash") @map("aimodel")
+  aiBaseUrl           String?  @map("aibaseurl")
   avatar              String?
-  createdAt           String?    @map("createdat")
-  updatedAt           String?    @map("updatedat")
+  createdAt           String?  @map("createdat")
+  updatedAt           String?  @map("updatedat")
 
-  clients             Client[]
-  invoices            Invoice[]
-  expenses            Expense[]
-  proposals           Proposal[]
+  clients   Client[]
+  invoices  Invoice[]
+  expenses  Expense[]
+  proposals Proposal[]
+  projects  Project[]
+  tasks     Task[]
+  timeEntries TimeEntry[]
+  workspaceRecords WorkspaceRecord[]
+  ownedWorkspace Workspace? @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
 
   @@map("users")
 }
@@ -55,9 +61,12 @@ model Client {
   createdAt String?  @map("createdat")
   updatedAt String?  @map("updatedat")
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  invoices  Invoice[]
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+  projects Project[]
 
+  @@index([userId])
+  @@index([userId, email])
   @@map("clients")
 }
 
@@ -94,12 +103,21 @@ model Invoice {
   theme            String?  @default("ultra-luxury")
   invoiceType      String?  @default("sales") @map("invoicetype")
   customColors     String?  @map("customcolors")
+  metadata         Json?
+  publicToken      String?  @unique @map("publictoken")
+  publicEnabled    Boolean? @default(true) @map("publicenabled")
+  viewedAt         String?  @map("viewedat")
   createdAt        String?  @map("createdat")
   updatedAt        String?  @map("updatedat")
 
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  client           Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, invoiceNumber])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@index([userId, createdAt])
+  @@index([clientId])
   @@map("invoices")
 }
 
@@ -122,35 +140,106 @@ model Expense {
   createdAt          String?  @map("createdat")
   updatedAt          String?  @map("updatedat")
 
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, date])
   @@map("expenses")
 }
 
 model Proposal {
+  id             String   @id @default(uuid())
+  userId         String   @map("userid")
+  proposalNumber String   @map("proposalnumber")
+  title          String
+  clientName     String   @map("clientname")
+  clientEmail    String   @map("clientemail")
+  clientCompany  String?  @map("clientcompany")
+  clientAddress  String?  @map("clientaddress")
+  amount         Decimal? @default(0)
+  status         String?  @default("draft")
+  date           String?
+  validUntilDays Int?     @default(30) @map("validuntildays")
+  items          Json?
+  scope          String?
+  terms          String?
+  aiSummary      String?  @map("aisummary")
+  aiSuggestions  Json?    @map("aisuggestions")
+  createdAt      String?  @map("createdat")
+  updatedAt      String?  @map("updatedat")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("proposals")
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  userId      String   @map("userid")
+  clientId    String?  @map("clientid")
+  name        String
+  description String?
+  status      String   @default("active")
+  budget      Decimal? @default(0)
+  currency    String?  @default("USD")
+  startDate   String?  @map("startdate")
+  dueDate     String?  @map("duedate")
+  createdAt   String?  @map("createdat")
+  updatedAt   String?  @map("updatedat")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client     Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  tasks      Task[]
+  timeEntries TimeEntry[]
+
+  @@index([userId, status])
+  @@index([clientId])
+  @@map("projects")
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  userId      String   @map("userid")
+  projectId   String   @map("projectid")
+  title       String
+  description String?
+  status      String   @default("todo")
+  priority    String   @default("normal")
+  dueDate     String?  @map("duedate")
+  createdAt   String?  @map("createdat")
+  updatedAt   String?  @map("updatedat")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  timeEntries TimeEntry[]
+
+  @@index([userId, status])
+  @@index([projectId, status])
+  @@map("tasks")
+}
+
+model TimeEntry {
   id              String   @id @default(uuid())
   userId          String   @map("userid")
-  proposalNumber  String   @map("proposalnumber")
-  title           String
-  clientName      String   @map("clientname")
-  clientEmail     String   @map("clientemail")
-  clientCompany   String?  @map("clientcompany")
-  clientAddress   String?  @map("clientaddress")
-  amount          Decimal? @default(0)
-  status          String?  @default("draft")
-  date            String?
-  validUntilDays  Int?     @default(30) @map("validuntildays")
-  items           Json?
-  scope           String?
-  terms           String?
-  aiSummary       String?  @map("aisummary")
-  aiSuggestions   Json?    @map("aisuggestions")
+  trackedBy       String?  @map("trackedby")
+  projectId       String   @map("projectid")
+  taskId          String?  @map("taskid")
+  description     String?
+  startedAt       String   @map("startedat")
+  stoppedAt       String?  @map("stoppedat")
+  durationSeconds Int      @default(0) @map("durationseconds")
+  hourlyRate      Decimal? @default(0) @map("hourlyrate")
+  billable        Boolean  @default(true)
+  invoiced        Boolean  @default(false)
   createdAt       String?  @map("createdat")
-  updatedAt       String?  @map("updatedat")
 
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
-  @@map("proposals")
+  @@index([userId, startedAt])
+  @@index([projectId, invoiced])
+  @@map("time_entries")
 }
 
 model Feedback {
@@ -164,4 +253,60 @@ model Feedback {
   createdAt   String? @map("created_at")
 
   @@map("feedback")
+}
+
+// Owned workspace documents keep their validated UI payload without browser-only storage.
+model WorkspaceRecord {
+  userId    String   @map("userid")
+  kind      String
+  id        String   @default(uuid())
+  data      Json
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("createdat")
+  updatedAt DateTime @updatedAt @map("updatedat")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, id])
+  @@index([userId, kind, updatedAt])
+  @@map("workspace_records")
+}
+
+// Resources retain their original owner userId; a workspace grants controlled access to that scope.
+model Workspace {
+  id String @id @default(uuid())
+  ownerId String @unique @map("ownerid")
+  name String
+  createdAt DateTime @default(now()) @map("createdat")
+  owner User @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members WorkspaceMember[]
+  invitations WorkspaceInvitation[]
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id String @id @default(uuid())
+  workspaceId String @map("workspaceid")
+  userId String @map("userid")
+  role String
+  createdAt DateTime @default(now()) @map("createdat")
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model WorkspaceInvitation {
+  id String @id @default(uuid())
+  workspaceId String @map("workspaceid")
+  email String
+  role String
+  tokenHash String? @map("tokenhash")
+  expiresAt DateTime @map("expiresat")
+  acceptedAt DateTime? @map("acceptedat")
+  createdAt DateTime @default(now()) @map("createdat")
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, email])
+  @@index([email, expiresAt])
+  @@map("workspace_invitations")
 }

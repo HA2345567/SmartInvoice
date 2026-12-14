@@ -1,11 +1,16 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser, getAuthUserOrGuest } from '@/lib/auth-helpers';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
+import {createInvoiceSchema,invoiceTotals,sanitizeInvoiceInput,validateInvoiceDates} from '@/lib/invoice-validation';
+import {ZodError} from 'zod';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
@@ -14,12 +19,9 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const clientId = searchParams.get('clientId');
-
-    let invoices = await DatabaseService.getInvoices(user.id);
-
-    if (clientId) {
-      invoices = invoices.filter((inv: any) => inv.clientId === clientId);
-    }
+    const invoices = searchParams.get('view') === 'list'
+      ? await DatabaseService.getInvoiceList(user.id, clientId)
+      : await DatabaseService.getInvoices(user.id, clientId);
 
     return NextResponse.json(invoices, {
       headers: {
@@ -32,57 +34,25 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
   try {
-    const user = await getAuthUserOrGuest(request);
-
-    const data = await request.json();
-
-    // Validate required fields
-    if (!data.clientName || !data.clientEmail) {
-      return NextResponse.json({
-        error: 'Client name and email are required'
-      }, { status: 400 });
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required. Please sign in to save invoices.' },
+        { status: 401 }
+      );
     }
 
-    if (!data.items || data.items.length === 0) {
-      return NextResponse.json({
-        error: 'At least one invoice item is required'
-      }, { status: 400 });
-    }
-
-    // Validate and prepare items
-    const validatedItems = data.items.map((item: any, index: number) => ({
-      id: item.id || `item_${index + 1}`,
-      description: item.description || '',
-      quantity: parseFloat(item.quantity) || 1,
-      rate: parseFloat(item.rate) || 0,
-      amount: parseFloat(item.amount) || (parseFloat(item.quantity) || 1) * (parseFloat(item.rate) || 0)
-    }));
-
-    // Calculate amounts
-    const subtotal = validatedItems.reduce((sum: number, item: any) => sum + (item.amount || 0), 0);
-    const discountRate = parseFloat(data.discountRate) || 0;
-    const taxRate = parseFloat(data.taxRate) || 0;
-
-    const discountAmount = discountRate ? (subtotal * discountRate) / 100 : 0;
-    const subtotalAfterDiscount = subtotal - discountAmount;
-    const taxAmount = taxRate ? (subtotalAfterDiscount * taxRate) / 100 : 0;
-    const amount = subtotalAfterDiscount + taxAmount;
-
-    // Generate invoice number
+    const data = sanitizeInvoiceInput(createInvoiceSchema.parse(await request.json()));
+    validateInvoiceDates(data);
+    const computed = invoiceTotals(data);
     const invoiceNumber = data.invoiceNumber || DatabaseService.generateInvoiceNumber(user.id);
 
     const invoice = await DatabaseService.createInvoice(user.id, {
       ...data,
       invoiceNumber,
-      items: validatedItems,
-      subtotal,
-      discountAmount,
-      taxAmount,
-      amount,
-      discountRate,
-      taxRate,
+      ...computed,
       status: data.status || 'draft',
       date: data.date || new Date().toISOString().split('T')[0],
       dueDate: data.dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -91,13 +61,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       invoice,
-      message: 'Invoice created successfully'
+      message: 'Invoice created successfully',
     });
   } catch (error) {
+    if(error instanceof ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid invoice data'},{status:400});
+    if((error as any)?.code==='P2002')return NextResponse.json({error:'Invoice number already exists'},{status:409});
     console.error('Create invoice error:', error);
-    return NextResponse.json({
-      error: 'Failed to create invoice',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to create invoice',
+      },
+      { status: 500 }
+    );
   }
 }
+
+export const GET=withWorkspaceAccess(GETHandler);
+export const POST=withWorkspaceAccess(POSTHandler);

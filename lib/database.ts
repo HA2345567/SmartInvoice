@@ -1,18 +1,18 @@
-import { neon } from '@neondatabase/serverless';
-import dns from 'dns';
+import crypto from 'crypto';
+import { prisma } from './prisma';
+import { extractInvoiceMetadata } from './invoice-pdf-mapper';
+import {deleteOwnedInvoice} from './invoice-deletion';
 
-if (typeof dns.setDefaultResultOrder === 'function') {
-  dns.setDefaultResultOrder('ipv4first');
-}
+const invoicesCache = new Map<string, { data: any[]; expiresAt: number }>();
+const INVOICES_CACHE_TTL_MS = 10_000;
+export function invalidateInvoicesCache(userId:string){invoicesCache.delete(userId);}
 
-// Singleton Neon SQL client to reuse HTTP connections across queries
-const connectionString = process.env.DATABASE_URL || 'postgresql://placeholder:placeholder@ep-placeholder.neon.tech/neondb';
-const sql = neon(connectionString);
-
-export const supabase: any = null;
-
-function getSql() {
-  return sql;
+export interface InvoiceItem {
+  id: string;
+  description: string;
+  quantity: number;
+  rate: number;
+  amount: number;
 }
 
 export interface Invoice {
@@ -63,649 +63,653 @@ export interface Client {
   updatedAt: string;
 }
 
-export interface InvoiceItem {
-  id: string;
-  description: string;
-  quantity: number;
-  rate: number;
-  amount: number;
+function mapUser(u: any): any {
+  if (!u) return null;
+  const { password: _password, aiApiKey, ...safeUser } = u;
+  return {
+    ...safeUser,
+    hasAiApiKey: Boolean(aiApiKey),
+    companyAddress: u.address || undefined,
+    companyGST: u.gstNumber || undefined,
+    companyPhone: u.phone || undefined,
+    defaultGstRate: Number(u.defaultGstRate ?? 18),
+    defaultTaxRate: Number(u.defaultTaxRate ?? 0),
+  };
+}
+
+function mapClient(c: any): Client | null {
+  if (!c) return null;
+  return {
+    id: c.id,
+    userId: c.userId,
+    name: c.name,
+    email: c.email,
+    company: c.company || undefined,
+    address: c.address || '',
+    gstNumber: c.gstNumber || undefined,
+    currency: c.currency || 'USD',
+    isActive: c.isActive ?? true,
+    createdAt: c.createdAt || '',
+    updatedAt: c.updatedAt || '',
+  };
+}
+
+function mapInvoice(inv: any): any {
+  if (!inv) return null;
+  const items = typeof inv.items === 'string'
+    ? (() => { try { return JSON.parse(inv.items); } catch { return []; } })()
+    : Array.isArray(inv.items) ? inv.items : [];
+  const customColors = typeof inv.customColors === 'string'
+    ? (() => { try { return JSON.parse(inv.customColors); } catch { return null; } })()
+    : inv.customColors || null;
+  const metadata = typeof inv.metadata === 'string'
+    ? (() => { try { return JSON.parse(inv.metadata); } catch { return null; } })()
+    : inv.metadata || null;
+
+  return {
+    ...(metadata && typeof metadata === 'object' ? metadata : {}),
+    id: inv.id,
+    userId: inv.userId,
+    invoiceNumber: inv.invoiceNumber,
+    clientId: inv.clientId,
+    clientName: inv.clientName,
+    clientEmail: inv.clientEmail,
+    clientCompany: inv.clientCompany || undefined,
+    clientAddress: inv.clientAddress || '',
+    clientGST: inv.clientGST || undefined,
+    clientCurrency: inv.clientCurrency || 'USD',
+    amount: Number(inv.amount || 0),
+    subtotal: Number(inv.subtotal || 0),
+    taxAmount: Number(inv.taxAmount || 0),
+    discountAmount: Number(inv.discountAmount || 0),
+    status: (inv.status || 'draft') as Invoice['status'],
+    date: inv.date || '',
+    dueDate: inv.dueDate || '',
+    paidDate: inv.paidDate || undefined,
+    paymentMethod: inv.paymentMethod || undefined,
+    paymentNotes: inv.paymentNotes || undefined,
+    items,
+    notes: inv.notes || undefined,
+    terms: inv.terms || undefined,
+    taxRate: Number(inv.taxRate || 0),
+    discountRate: Number(inv.discountRate || 0),
+    paymentLink: inv.paymentLink || undefined,
+    theme: inv.theme || 'ultra-luxury',
+    invoiceType: inv.invoiceType || 'sales',
+    customColors,
+    metadata,
+    emailSent: inv.emailSent ?? false,
+    remindersSent: inv.remindersSent ?? 0,
+    lastReminderSent: inv.lastReminderSent || undefined,
+    createdAt: inv.createdAt || '',
+    updatedAt: inv.updatedAt || '',
+  };
+}
+
+function escapeCsv(val: any): string {
+  if (val === null || val === undefined) return '';
+  let str = String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return /[,"\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 export class DatabaseService {
-  private static transformUserToCamelCase(data: any): any {
-    if (!data) return null;
-    return {
-      id: data.id,
-      email: data.email,
-      name: data.name,
-      company: data.company,
-      companyAddress: data.company_address || data.address,
-      companyGST: data.company_gst || data.gstnumber,
-      companyPhone: data.company_phone || data.phone,
-      companyWebsite: data.company_website,
-      avatar: data.avatar,
-      createdAt: data.createdat || data.created_at,
-      updatedAt: data.updatedat || data.updated_at,
-      password: data.password,
-      phone: data.phone,
-      address: data.address,
-      gstNumber: data.gstnumber,
-      currency: data.currency || 'USD',
-      invoicePrefix: data.invoiceprefix || 'INV',
-      defaultTerms: data.defaultterms || 'Payment due within 30 days',
-      defaultNotes: data.defaultnotes || 'Thank you for your business!',
-      defaultGstRate: parseFloat(data.defaultgstrate ?? 18),
-      defaultTaxRate: parseFloat(data.defaulttaxrate ?? 0),
-      emailNotifications: data.emailnotifications ?? true,
-      reminderEmails: data.reminderemails ?? true,
-      reminderDays: parseInt(data.reminderdays ?? 7),
-      autoGenerateNumbers: data.autogeneratenumbers ?? true,
-      aiProvider: data.aiprovider || 'gemini',
-      aiApiKey: data.aiapikey,
-      aiModel: data.aimodel || 'gemini-2.0-flash',
-      aiBaseUrl: data.aibaseurl
-    };
-  }
+  static async createUser(userData: { email: string; password?: string; name: string; company?: string }): Promise<{ user: any; exists: boolean }> {
+    const email = userData.email.toLowerCase();
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) return { user: mapUser(existing), exists: true };
 
-  private static transformClientToCamelCase(data: any): Client | null {
-    if (!data) return null;
-    return {
-      id: data.id,
-      userId: data.userid || data.user_id,
-      name: data.name,
-      email: data.email,
-      company: data.company,
-      address: data.address,
-      gstNumber: data.gstnumber || data.gst_number,
-      currency: data.currency || 'USD',
-      isActive: data.isactive ?? true,
-      createdAt: data.createdat || data.created_at,
-      updatedAt: data.updatedat || data.updated_at,
-    };
-  }
-
-  private static transformInvoiceToCamelCase(data: any): any {
-    if (!data) return null;
-    let items = data.items;
-    if (typeof items === 'string') {
-      try {
-        items = JSON.parse(items);
-      } catch (e) {
-        items = [];
-      }
-    }
-    return {
-      id: data.id,
-      userId: data.userid || data.user_id,
-      invoiceNumber: data.invoicenumber || data.invoice_number,
-      clientId: data.clientid || data.client_id,
-      clientName: data.clientname || data.client_name,
-      clientEmail: data.clientemail || data.client_email,
-      clientCompany: data.clientcompany || data.client_company,
-      clientAddress: data.clientaddress || data.client_address,
-      clientGST: data.clientgst || data.client_gst,
-      clientCurrency: data.clientcurrency || data.client_currency || 'USD',
-      amount: parseFloat(data.amount || 0),
-      subtotal: parseFloat(data.subtotal || 0),
-      taxAmount: parseFloat(data.taxamount || data.tax_amount || 0),
-      discountAmount: parseFloat(data.discountamount || data.discount_amount || 0),
-      status: data.status || 'draft',
-      date: data.date,
-      dueDate: data.duedate || data.due_date,
-      paidDate: data.paiddate || data.paid_date,
-      paymentMethod: data.paymentmethod || data.payment_method,
-      paymentNotes: data.paymentnotes || data.payment_notes,
-      items: Array.isArray(items) ? items : [],
-      notes: data.notes,
-      terms: data.terms,
-      taxRate: parseFloat(data.taxrate || data.tax_rate || 0),
-      discountRate: parseFloat(data.discountrate || data.discount_rate || 0),
-      paymentLink: data.paymentlink || data.payment_link,
-      theme: data.theme || 'ultra-luxury',
-      invoiceType: data.invoicetype || data.invoice_type || 'sales',
-      customColors: typeof data.customcolors === 'string' ? JSON.parse(data.customcolors) : data.customcolors || null,
-      emailSent: data.emailsent ?? false,
-      remindersSent: data.reminderssent ?? 0,
-      lastReminderSent: data.lastremindersent,
-      createdAt: data.createdat || data.created_at,
-      updatedAt: data.updatedat || data.updated_at,
-    };
-  }
-
-  // User operations
-  static async createUser(userData: {
-    email: string;
-    password?: string;
-    name: string;
-    company?: string;
-  }): Promise<{ user: any; exists: boolean }> {
-    try {
-      const sql = getSql();
-      const existing = await sql`SELECT * FROM users WHERE LOWER(email) = ${userData.email.toLowerCase()} LIMIT 1`;
-      
-      if (existing && existing.length > 0) {
-        const transformed = this.transformUserToCamelCase(existing[0]);
-        const { password, ...userWithoutPassword } = transformed;
-        return { user: userWithoutPassword, exists: true };
-      }
-
-      const userId = crypto.randomUUID();
-      const now = new Date().toISOString();
-
-      const result = await sql`
-        INSERT INTO users (id, email, password, name, company, createdat, updatedat)
-        VALUES (${userId}, ${userData.email.toLowerCase()}, ${userData.password || ''}, ${userData.name}, ${userData.company || null}, ${now}, ${now})
-        RETURNING *
-      `;
-
-      const transformed = this.transformUserToCamelCase(result[0]);
-      const { password, ...userWithoutPassword } = transformed;
-      return { user: userWithoutPassword, exists: false };
-    } catch (error) {
-      console.error('Error creating user in Neon DB:', error);
-      throw error;
-    }
+    const now = new Date().toISOString();
+    const created = await prisma.user.create({
+      data: {
+        email,
+        password: userData.password || '',
+        name: userData.name,
+        company: userData.company || null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    return { user: mapUser(created), exists: false };
   }
 
   static async getUserByEmail(email: string): Promise<any | null> {
     try {
-      const sql = getSql();
-      const users = await sql`SELECT * FROM users WHERE LOWER(email) = ${email.toLowerCase()} LIMIT 1`;
-      if (!users || users.length === 0) return null;
-      return this.transformUserToCamelCase(users[0]);
+      const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+      return mapUser(user);
     } catch (error) {
-      console.error('Error getting user by email:', error);
-      return null;
+      throw error;
     }
   }
 
   static async getUserById(id: string): Promise<any | null> {
     try {
-      const sql = getSql();
-      const users = await sql`SELECT * FROM users WHERE id = ${id} LIMIT 1`;
-      if (!users || users.length === 0) return null;
-      return this.transformUserToCamelCase(users[0]);
+      const user = await prisma.user.findUnique({ where: { id } });
+      return mapUser(user);
     } catch (error) {
-      console.error('Error getting user by ID:', error);
-      return null;
-    }
-  }
-
-  // Client operations
-  static async createClient(userId: string, clientData: Omit<Client, 'id' | 'userId' | 'isActive' | 'createdAt' | 'updatedAt'>): Promise<Client> {
-    try {
-      const sql = getSql();
-      const id = crypto.randomUUID();
-      const now = new Date().toISOString();
-
-      const result = await sql`
-        INSERT INTO clients (id, userid, name, email, company, address, gstnumber, currency, isactive, createdat, updatedat)
-        VALUES (${id}, ${userId}, ${clientData.name}, ${clientData.email.toLowerCase()}, ${clientData.company || null}, ${clientData.address || ''}, ${clientData.gstNumber || null}, ${clientData.currency || 'USD'}, true, ${now}, ${now})
-        RETURNING *
-      `;
-
-      return this.transformClientToCamelCase(result[0])!;
-    } catch (error) {
-      console.error('Error creating client:', error);
       throw error;
     }
   }
 
+  static async createClient(userId: string, clientData: Omit<Client, 'id' | 'userId' | 'isActive' | 'createdAt' | 'updatedAt'>): Promise<Client> {
+    const now = new Date().toISOString();
+    const created = await prisma.client.create({
+      data: {
+        userId,
+        name: clientData.name,
+        email: clientData.email.toLowerCase(),
+        company: clientData.company || null,
+        address: clientData.address || '',
+        gstNumber: clientData.gstNumber || null,
+        currency: clientData.currency || 'USD',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    return mapClient(created)!;
+  }
+
   static async getClients(userId: string): Promise<Client[]> {
     try {
-      const sql = getSql();
-      const clients = await sql`SELECT * FROM clients WHERE userid = ${userId} ORDER BY createdat DESC`;
-      const invoices = await sql`SELECT clientid, amount FROM invoices WHERE userid = ${userId}`;
-      
-      const invoiceCounts: Record<string, number> = {};
-      const invoiceTotals: Record<string, number> = {};
-      (invoices || []).forEach(inv => {
-        if (inv.clientid) {
-          invoiceCounts[inv.clientid] = (invoiceCounts[inv.clientid] || 0) + 1;
-          invoiceTotals[inv.clientid] = (invoiceTotals[inv.clientid] || 0) + (parseFloat(inv.amount) || 0);
-        }
-      });
-
-      return (clients || []).map(c => {
-        const transformed = this.transformClientToCamelCase(c)!;
-        return {
-          ...transformed,
-          totalInvoices: invoiceCounts[c.id] || 0,
-          totalAmount: invoiceTotals[c.id] || 0,
-        };
+      const [clients, grouped] = await Promise.all([
+        prisma.client.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+        prisma.invoice.groupBy({
+          by: ['clientId'],
+          where: { userId, clientId: { not: null } },
+          _count: { _all: true },
+          _sum: { amount: true },
+        }),
+      ]);
+      const statsMap = new Map(grouped.map(g => [g.clientId!, { count: g._count._all, total: Number(g._sum.amount || 0) }]));
+      return clients.map(c => {
+        const s = statsMap.get(c.id);
+        return { ...mapClient(c)!, totalInvoices: s?.count || 0, totalAmount: s?.total || 0 } as any;
       });
     } catch (error) {
-      console.error('Error getting clients:', error);
-      return [];
+      throw error;
     }
   }
 
   static async getClientById(userId: string, id: string): Promise<Client | null> {
     try {
-      const sql = getSql();
-      const clients = await sql`SELECT * FROM clients WHERE userid = ${userId} AND id = ${id} LIMIT 1`;
-      if (!clients || clients.length === 0) return null;
-      return this.transformClientToCamelCase(clients[0]);
+      const client = await prisma.client.findFirst({ where: { id, userId } });
+      return mapClient(client);
     } catch (error) {
-      console.error('Error getting client by id:', error);
-      return null;
+      throw error;
     }
   }
 
   static async updateClient(userId: string, id: string, updates: any): Promise<Client | null> {
     try {
-      const sql = getSql();
-      const existing = await this.getClientById(userId, id);
+      const existing = await prisma.client.findFirst({ where: { id, userId } });
       if (!existing) return null;
-
-      const name = updates.name ?? existing.name;
-      const email = updates.email ? updates.email.toLowerCase() : existing.email;
-      const company = updates.company ?? existing.company;
-      const address = updates.address ?? existing.address;
-      const gstNumber = updates.gstNumber ?? existing.gstNumber;
-      const currency = updates.currency ?? existing.currency;
-      const isActive = updates.isActive ?? existing.isActive;
-      const now = new Date().toISOString();
-
-      const result = await sql`
-        UPDATE clients
-        SET name = ${name}, email = ${email}, company = ${company}, address = ${address},
-            gstnumber = ${gstNumber}, currency = ${currency}, isactive = ${isActive}, updatedat = ${now}
-        WHERE userid = ${userId} AND id = ${id}
-        RETURNING *
-      `;
-
-      return this.transformClientToCamelCase(result[0]);
+      const updated = await prisma.client.update({
+        where: { id },
+        data: {
+          name: updates.name ?? existing.name,
+          email: updates.email ? updates.email.toLowerCase() : existing.email,
+          company: updates.company ?? existing.company,
+          address: updates.address ?? existing.address,
+          gstNumber: updates.gstNumber ?? existing.gstNumber,
+          currency: updates.currency ?? existing.currency,
+          isActive: updates.isActive ?? existing.isActive,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      return mapClient(updated);
     } catch (error) {
-      console.error('Error updating client:', error);
-      return null;
+      throw error;
     }
   }
 
   static async deleteClient(userId: string, id: string): Promise<boolean> {
     try {
-      const sql = getSql();
-      await sql`DELETE FROM clients WHERE userid = ${userId} AND id = ${id}`;
-      return true;
+      const deleted = await prisma.client.deleteMany({ where: { id, userId } });
+      return deleted.count > 0;
     } catch (error) {
-      console.error('Error deleting client:', error);
-      return false;
+      throw error;
+    }
+  }
+
+  static async clientEmailExists(userId: string, email: string, excludeId?: string): Promise<boolean> {
+    try {
+      const existing = await prisma.client.findFirst({
+        where: {
+          userId,
+          email: { equals: email.toLowerCase().trim(), mode: 'insensitive' },
+          ...(excludeId ? { id: { not: excludeId } } : {}),
+        },
+        select: { id: true },
+      });
+      return Boolean(existing);
+    } catch (error) {
+      throw error;
     }
   }
 
   static async clientHasInvoices(userId: string, clientId: string): Promise<boolean> {
     try {
-      const sql = getSql();
-      const invoices = await sql`SELECT id FROM invoices WHERE userid = ${userId} AND clientid = ${clientId} LIMIT 1`;
-      return invoices && invoices.length > 0;
+      const count = await prisma.invoice.count({ where: { userId, clientId } });
+      return count > 0;
     } catch (error) {
-      console.error('Error checking client invoices:', error);
-      return false;
-    }
-  }
-
-  // Invoice operations
-  static async createInvoice(userId: string, invoiceData: any): Promise<any> {
-    try {
-      const sql = getSql();
-      const clientId = await this.getOrCreateClientId(userId, invoiceData.clientEmail, {
-        name: invoiceData.clientName,
-        address: invoiceData.clientAddress,
-        company: invoiceData.clientCompany,
-        gstNumber: invoiceData.clientGST || invoiceData.clientGst,
-        currency: invoiceData.clientCurrency
-      });
-
-      const id = crypto.randomUUID();
-      const now = new Date().toISOString();
-      const itemsJson = JSON.stringify(invoiceData.items || []);
-
-      const result = await sql`
-        INSERT INTO invoices (
-          id, userid, invoicenumber, clientid, clientname, clientemail, clientcompany, clientaddress, clientgst, clientcurrency,
-          amount, subtotal, taxamount, discountamount, status, date, duedate, items, notes, terms, taxrate, discountrate, emailsent, reminderssent, theme, invoicetype, customcolors, createdat, updatedat
-        ) VALUES (
-          ${id}, ${userId}, ${invoiceData.invoiceNumber}, ${clientId}, ${invoiceData.clientName}, ${invoiceData.clientEmail.toLowerCase()},
-          ${invoiceData.clientCompany || null}, ${invoiceData.clientAddress || ''}, ${invoiceData.clientGST || invoiceData.clientGst || null},
-          ${invoiceData.clientCurrency || 'USD'}, ${invoiceData.amount || 0}, ${invoiceData.subtotal || 0}, ${invoiceData.taxAmount || 0},
-          ${invoiceData.discountAmount || 0}, ${invoiceData.status || 'draft'}, ${invoiceData.date || now.split('T')[0]}, ${invoiceData.dueDate || now.split('T')[0]},
-          ${itemsJson}, ${invoiceData.notes || null}, ${invoiceData.terms || null}, ${invoiceData.taxRate || 0}, ${invoiceData.discountRate || 0}, false, 0,
-          ${invoiceData.theme || 'ultra-luxury'}, ${invoiceData.invoiceType || 'sales'}, ${invoiceData.customColors ? JSON.stringify(invoiceData.customColors) : null}, ${now}, ${now}
-        )
-        RETURNING *
-      `;
-
-      return this.transformInvoiceToCamelCase(result[0]);
-    } catch (error) {
-      console.error('Error creating invoice in Neon DB:', error);
       throw error;
     }
   }
 
   private static async getOrCreateClientId(userId: string, email: string, clientData?: any): Promise<string> {
-    try {
-      const sql = getSql();
-      const existing = await sql`SELECT id FROM clients WHERE userid = ${userId} AND LOWER(email) = ${email.toLowerCase()} LIMIT 1`;
-      if (existing && existing.length > 0) {
-        return existing[0].id;
-      }
+    const normalized = email.toLowerCase();
+    const existing = await prisma.client.findFirst({
+      where: { userId, email: { equals: normalized, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
 
-      const newClient = await this.createClient(userId, {
-        email,
-        name: clientData?.name || 'N/A',
-        address: clientData?.address || 'N/A',
-        company: clientData?.company,
-        gstNumber: clientData?.gstNumber,
-        currency: clientData?.currency || 'USD'
-      });
-      return newClient.id;
+    const created = await this.createClient(userId, {
+      email: normalized,
+      name: clientData?.name || 'N/A',
+      address: clientData?.address || 'N/A',
+      company: clientData?.company,
+      gstNumber: clientData?.gstNumber,
+      currency: clientData?.currency || 'USD',
+    });
+    return created.id;
+  }
+
+  static async createInvoice(userId: string, invoiceData: any): Promise<any> {
+    const clientId = await this.getOrCreateClientId(userId, invoiceData.clientEmail, {
+      name: invoiceData.clientName,
+      address: invoiceData.clientAddress,
+      company: invoiceData.clientCompany,
+      gstNumber: invoiceData.clientGST || invoiceData.clientGst,
+      currency: invoiceData.clientCurrency,
+    });
+
+    const now = new Date().toISOString();
+    const metadataObj = extractInvoiceMetadata(invoiceData);
+    const created = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-number:${userId}`}))`;
+      if(await tx.invoice.findFirst({where:{userId,invoiceNumber:invoiceData.invoiceNumber},select:{id:true}}))throw Object.assign(new Error('Invoice number already exists'),{code:'P2002'});
+      return tx.invoice.create({
+      data: {
+        userId,
+        invoiceNumber: invoiceData.invoiceNumber,
+        clientId,
+        clientName: invoiceData.clientName,
+        clientEmail: invoiceData.clientEmail.toLowerCase(),
+        clientCompany: invoiceData.clientCompany || null,
+        clientAddress: invoiceData.clientAddress || '',
+        clientGST: invoiceData.clientGST || invoiceData.clientGst || null,
+        clientCurrency: invoiceData.clientCurrency || 'USD',
+        amount: invoiceData.amount || 0,
+        subtotal: invoiceData.subtotal || 0,
+        taxAmount: invoiceData.taxAmount || 0,
+        discountAmount: invoiceData.discountAmount || 0,
+        status: invoiceData.status || 'draft',
+        date: invoiceData.date || now.split('T')[0],
+        dueDate: invoiceData.dueDate || now.split('T')[0],
+        items: invoiceData.items || [],
+        notes: invoiceData.notes || null,
+        terms: invoiceData.terms || null,
+        taxRate: invoiceData.taxRate || 0,
+        discountRate: invoiceData.discountRate || 0,
+        emailSent: false,
+        paymentMethod: invoiceData.paymentMethod || null,
+        paymentNotes: invoiceData.paymentNotes || null,
+        remindersSent: 0,
+        theme: invoiceData.theme || 'ultra-luxury',
+        invoiceType: invoiceData.invoiceType || 'sales',
+        customColors: invoiceData.customColors ? JSON.stringify(invoiceData.customColors) : null,
+        metadata: Object.keys(metadataObj).length > 0 ? metadataObj : undefined,
+        publicToken: crypto.randomBytes(24).toString('hex'),
+        publicEnabled: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    });
+    invoicesCache.delete(userId);
+    return mapInvoice(created);
+  }
+
+  static async getInvoices(userId: string, clientId?: string | null): Promise<any[]> {
+    try {
+      if (!clientId) {
+        const cached = invoicesCache.get(userId);
+        if (cached && cached.expiresAt > Date.now()) {
+          return cached.data;
+        }
+      }
+      const where = clientId ? { userId, clientId } : { userId };
+      const invoices = await prisma.invoice.findMany({ where, orderBy: { createdAt: 'desc' } });
+      const mapped = invoices.map(mapInvoice);
+      if (!clientId) {
+        invoicesCache.set(userId, { data: mapped, expiresAt: Date.now() + INVOICES_CACHE_TTL_MS });
+      }
+      return mapped;
     } catch (error) {
-      console.error('Error getting or creating client id:', error);
       throw error;
     }
   }
 
-  static async getInvoices(userId: string): Promise<any[]> {
+  /**
+   * Minimal fields needed to render the invoice directory. Keeping line items,
+   * invoice metadata, and template settings out of this query cuts the initial
+   * list payload; full records remain available through getInvoiceById.
+   */
+  static async getInvoiceList(userId: string, clientId?: string | null): Promise<any[]> {
     try {
-      const sql = getSql();
-      const invoices = await sql`SELECT * FROM invoices WHERE userid = ${userId} ORDER BY createdat DESC`;
-      return (invoices || []).map(inv => this.transformInvoiceToCamelCase(inv));
+      const invoices = await prisma.invoice.findMany({
+        where: clientId ? { userId, clientId } : { userId },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          clientName: true,
+          clientEmail: true,
+          amount: true,
+          status: true,
+          date: true,
+          dueDate: true,
+          paidDate: true,
+          paymentMethod: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return invoices.map((invoice) => ({
+        ...invoice,
+        amount: Number(invoice.amount || 0),
+        status: invoice.status || 'draft',
+        date: invoice.date || '',
+        dueDate: invoice.dueDate || '',
+        paidDate: invoice.paidDate || undefined,
+        paymentMethod: invoice.paymentMethod || undefined,
+        createdAt: invoice.createdAt || '',
+      }));
     } catch (error) {
-      console.error('Error getting invoices:', error);
-      return [];
+      throw error;
+    }
+  }
+
+  /**
+   * Lean projection for analytics/tax/accounting — omits heavy JSON columns (items, metadata, customColors).
+   */
+  static async getInvoicesSummary(
+    userId: string,
+    dateRange?: { startDate?: string; endDate?: string }
+  ): Promise<Array<{
+    id: string;
+    invoiceNumber: string;
+    clientId: string | null;
+    clientName: string;
+    clientEmail: string;
+    clientCompany: string | null;
+    clientCurrency: string;
+    amount: number;
+    subtotal: number;
+    taxAmount: number;
+    discountAmount: number;
+    taxRate: number;
+    discountRate: number;
+    status: string;
+    invoiceType: string;
+    date: string;
+    dueDate: string;
+    paidDate: string | null;
+    remindersSent: number;
+    lastReminderSent?: string;
+    createdAt: string;
+  }>> {
+    try {
+      const rows = await prisma.invoice.findMany({
+        where: {
+          userId,
+          ...(dateRange?.startDate || dateRange?.endDate
+            ? {
+                date: {
+                  ...(dateRange.startDate ? { gte: dateRange.startDate } : {}),
+                  ...(dateRange.endDate ? { lte: dateRange.endDate } : {}),
+                },
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          clientId: true,
+          clientName: true,
+          clientEmail: true,
+          clientCompany: true,
+          clientCurrency: true,
+          amount: true,
+          subtotal: true,
+          taxAmount: true,
+          discountAmount: true,
+          taxRate: true,
+          discountRate: true,
+          status: true,
+          invoiceType: true,
+          date: true,
+          dueDate: true,
+          paidDate: true,
+          remindersSent: true,
+          lastReminderSent: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        invoiceNumber: r.invoiceNumber,
+        clientId: r.clientId,
+        clientName: r.clientName,
+        clientEmail: r.clientEmail,
+        clientCompany: r.clientCompany,
+        clientCurrency: r.clientCurrency || 'USD',
+        amount: Number(r.amount || 0),
+        subtotal: Number(r.subtotal || 0),
+        taxAmount: Number(r.taxAmount || 0),
+        discountAmount: Number(r.discountAmount || 0),
+        taxRate: Number(r.taxRate || 0),
+        discountRate: Number(r.discountRate || 0),
+        status: r.status || 'draft',
+        invoiceType: r.invoiceType || 'sales',
+        date: r.date || '',
+        dueDate: r.dueDate || '',
+        paidDate: r.paidDate,
+        remindersSent: r.remindersSent ?? 0,
+        lastReminderSent: r.lastReminderSent || undefined,
+        createdAt: r.createdAt || '',
+      }));
+    } catch (error) {
+      throw error;
     }
   }
 
   static async getInvoiceById(userId: string, id: string): Promise<any | null> {
     try {
-      const sql = getSql();
-      const invoices = await sql`SELECT * FROM invoices WHERE userid = ${userId} AND id = ${id} LIMIT 1`;
-      if (!invoices || invoices.length === 0) return null;
-      return this.transformInvoiceToCamelCase(invoices[0]);
+      const invoice = await prisma.invoice.findFirst({ where: { id, userId } });
+      return mapInvoice(invoice);
     } catch (error) {
-      console.error('Error getting invoice by id:', error);
-      return null;
+      throw error;
     }
   }
 
   static async getPublicInvoiceById(id: string): Promise<any | null> {
     try {
-      const sql = getSql();
-      const invoices = await sql`SELECT * FROM invoices WHERE id = ${id} LIMIT 1`;
-      if (!invoices || invoices.length === 0) return null;
-      return this.transformInvoiceToCamelCase(invoices[0]);
+      const invoice = await prisma.invoice.findUnique({ where: { id } });
+      return mapInvoice(invoice);
     } catch (error) {
-      console.error('Error getting public invoice by id:', error);
-      return null;
+      throw error;
     }
   }
 
   static async updateInvoice(userId: string, id: string, updates: any): Promise<any | null> {
     try {
-      const sql = getSql();
       const existing = await this.getInvoiceById(userId, id);
       if (!existing) return null;
+      if(['paid','void'].includes(existing.status)&&updates.status!==undefined&&updates.status!==existing.status)return null;
+      if(['paid','void'].includes(existing.status)&&['items','amount','subtotal','taxAmount','discountAmount','clientCurrency','invoiceNumber','clientName','clientEmail','metadata'].some(key=>updates[key]!==undefined))return null;
 
-      const invoiceNumber = updates.invoiceNumber ?? existing.invoiceNumber;
-      const clientName = updates.clientName ?? existing.clientName;
-      const clientEmail = updates.clientEmail ? updates.clientEmail.toLowerCase() : existing.clientEmail;
-      const clientCompany = updates.clientCompany ?? existing.clientCompany;
-      const clientAddress = updates.clientAddress ?? existing.clientAddress;
-      const clientGst = updates.clientGST || updates.clientGst || existing.clientGST;
-      const clientCurrency = updates.clientCurrency ?? existing.clientCurrency;
-      const amount = updates.amount ?? existing.amount;
-      const subtotal = updates.subtotal ?? existing.subtotal;
-      const taxAmount = updates.taxAmount ?? existing.taxAmount;
-      const discountAmount = updates.discountAmount ?? existing.discountAmount;
-      const status = updates.status ?? existing.status;
-      const date = updates.date ?? existing.date;
-      const dueDate = updates.dueDate ?? existing.dueDate;
-      const paidDate = updates.paidDate ?? existing.paidDate;
-      const paymentMethod = updates.paymentMethod ?? existing.paymentMethod;
-      const paymentNotes = updates.paymentNotes ?? existing.paymentNotes;
-      const itemsJson = updates.items ? JSON.stringify(updates.items) : JSON.stringify(existing.items);
-      const notes = updates.notes ?? existing.notes;
-      const terms = updates.terms ?? existing.terms;
-      const taxRate = updates.taxRate ?? existing.taxRate;
-      const discountRate = updates.discountRate ?? existing.discountRate;
-      const paymentLink = updates.paymentLink ?? existing.paymentLink;
-      const emailSent = updates.emailSent ?? existing.emailSent;
-      const remindersSent = updates.remindersSent ?? existing.remindersSent;
-      const lastReminderSent = updates.lastReminderSent ?? existing.lastReminderSent;
-      const now = new Date().toISOString();
-
-      const result = await sql`
-        UPDATE invoices
-        SET invoicenumber = ${invoiceNumber}, clientname = ${clientName}, clientemail = ${clientEmail},
-            clientcompany = ${clientCompany}, clientaddress = ${clientAddress}, clientgst = ${clientGst},
-            clientcurrency = ${clientCurrency}, amount = ${amount}, subtotal = ${subtotal}, taxamount = ${taxAmount},
-            discountamount = ${discountAmount}, status = ${status}, date = ${date}, duedate = ${dueDate},
-            paiddate = ${paidDate}, paymentmethod = ${paymentMethod}, paymentnotes = ${paymentNotes},
-            items = ${itemsJson}, notes = ${notes}, terms = ${terms}, taxrate = ${taxRate}, discountrate = ${discountRate},
-            paymentlink = ${paymentLink}, emailsent = ${emailSent}, reminderssent = ${remindersSent},
-            lastremindersent = ${lastReminderSent}, updatedat = ${now}
-        WHERE userid = ${userId} AND id = ${id}
-        RETURNING *
-      `;
-
-      return this.transformInvoiceToCamelCase(result[0]);
+      const mergedMeta = extractInvoiceMetadata({ ...updates, metadata:{...(existing.metadata||{}),...(updates.metadata||{})} });
+      const updated = await prisma.$transaction(async tx=>{
+       if(updates.invoiceNumber!==undefined && updates.invoiceNumber!==existing.invoiceNumber){
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-number:${userId}`}))`;
+        if(await tx.invoice.findFirst({where:{userId,invoiceNumber:updates.invoiceNumber,id:{not:id}},select:{id:true}}))throw Object.assign(new Error('Invoice number already exists'),{code:'P2002'});
+       }
+       return tx.invoice.update({
+        where: { id, userId, status:existing.status, updatedAt:existing.updatedAt },
+        data: {
+          invoiceNumber: updates.invoiceNumber ?? existing.invoiceNumber,
+          clientName: updates.clientName ?? existing.clientName,
+          clientEmail: updates.clientEmail ? updates.clientEmail.toLowerCase() : existing.clientEmail,
+          clientCompany: updates.clientCompany ?? existing.clientCompany ?? null,
+          clientAddress: updates.clientAddress ?? existing.clientAddress ?? '',
+          clientGST: updates.clientGST || updates.clientGst || existing.clientGST || null,
+          clientCurrency: updates.clientCurrency ?? existing.clientCurrency,
+          amount: updates.amount ?? existing.amount,
+          subtotal: updates.subtotal ?? existing.subtotal,
+          taxAmount: updates.taxAmount ?? existing.taxAmount,
+          discountAmount: updates.discountAmount ?? existing.discountAmount,
+          status: updates.status ?? existing.status,
+          date: updates.date ?? existing.date,
+          dueDate: updates.dueDate ?? existing.dueDate,
+          paidDate: updates.paidDate ?? existing.paidDate ?? null,
+          paymentMethod: updates.paymentMethod ?? existing.paymentMethod ?? null,
+          paymentNotes: updates.paymentNotes ?? existing.paymentNotes ?? null,
+          items: updates.items ?? existing.items,
+          notes: updates.notes ?? existing.notes ?? null,
+          terms: updates.terms ?? existing.terms ?? null,
+          taxRate: updates.taxRate ?? existing.taxRate,
+          discountRate: updates.discountRate ?? existing.discountRate,
+          paymentLink: updates.paymentLink ?? existing.paymentLink ?? null,
+          emailSent: updates.emailSent ?? existing.emailSent,
+          remindersSent: updates.remindersSent ?? existing.remindersSent,
+          lastReminderSent: updates.lastReminderSent ?? existing.lastReminderSent ?? null,
+          theme: updates.theme ?? existing.theme ?? 'ultra-luxury',
+          invoiceType: updates.invoiceType ?? existing.invoiceType ?? 'sales',
+          customColors: updates.customColors
+            ? JSON.stringify(updates.customColors)
+            : existing.customColors
+            ? JSON.stringify(existing.customColors)
+            : null,
+          metadata: Object.keys(mergedMeta).length > 0 ? mergedMeta : undefined,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      });
+      invoicesCache.delete(userId);
+      return mapInvoice(updated);
     } catch (error) {
-      console.error('Error updating invoice:', error);
-      return null;
+      throw error;
     }
   }
 
   static async deleteInvoice(userId: string, id: string): Promise<boolean> {
     try {
-      const sql = getSql();
-      await sql`DELETE FROM invoices WHERE userid = ${userId} AND id = ${id}`;
-      return true;
+      const deleted = await deleteOwnedInvoice(prisma,userId,id);
+      if (deleted) {
+        invoicesCache.delete(userId);
+      }
+      return deleted;
     } catch (error) {
-      console.error('Error deleting invoice:', error);
-      return false;
+      throw error;
     }
   }
 
   static generateInvoiceNumber(userId: string): string {
-    const prefix = 'INV-';
-    const timestamp = Date.now().toString().slice(-6);
-    const random = Math.random().toString(36).substr(2, 4).toUpperCase();
-    return `${prefix}${timestamp}-${random}`;
+    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    return `INV-${userId.slice(0, 4).toUpperCase()}-${Date.now().toString().slice(-4)}-${suffix}`;
   }
 
   static async getAnalytics(userId: string): Promise<any> {
     try {
       const invoices = await this.getInvoices(userId);
-      const totalRevenue = invoices
-        .filter((inv: any) => inv.status === 'paid')
-        .reduce((sum: number, inv: any) => sum + inv.amount, 0);
-
-      const totalInvoices = invoices.length;
-      const paidInvoices = invoices.filter((inv: any) => inv.status === 'paid').length;
-      const pendingInvoices = invoices.filter((inv: any) => inv.status === 'sent' || inv.status === 'overdue').length;
-      const averageInvoiceValue = totalInvoices > 0 && paidInvoices > 0 ? totalRevenue / paidInvoices : 0;
-
-      const monthlyData = this.calculateMonthlyData(invoices);
-      const topClients = this.calculateTopClients(invoices);
-      const invoiceStatusDistribution = {
-        paid: paidInvoices,
-        pending: pendingInvoices,
-        draft: invoices.filter((inv: any) => inv.status === 'draft').length,
-        overdue: invoices.filter((inv: any) => inv.status === 'overdue').length,
-      };
-
+      const paid = invoices.filter(i => i.status === 'paid');
+      const totalRevenue = paid.reduce((sum, i) => sum + i.amount, 0);
       return {
         totalRevenue,
-        totalInvoices,
-        paidInvoices,
-        pendingInvoices,
-        averageInvoiceValue,
-        monthlyData,
-        topClients,
-        invoiceStatusDistribution,
+        totalInvoices: invoices.length,
+        paidInvoices: paid.length,
+        pendingInvoices: invoices.filter(i => i.status === 'sent' || i.status === 'overdue').length,
+        averageInvoiceValue: invoices.length ? invoices.reduce((s, i) => s + i.amount, 0) / invoices.length : 0,
+        monthlyData: this.calculateMonthlyData(invoices),
+        topClients: this.calculateTopClients(invoices),
+        invoiceStatusDistribution: {
+          paid: paid.length,
+          pending: invoices.filter(i => i.status === 'sent').length,
+          draft: invoices.filter(i => i.status === 'draft').length,
+          overdue: invoices.filter(i => i.status === 'overdue').length,
+        },
       };
     } catch (error) {
-      console.error('Error getting analytics:', error);
-      return {
-        totalRevenue: 0,
-        totalInvoices: 0,
-        paidInvoices: 0,
-        pendingInvoices: 0,
-        averageInvoiceValue: 0,
-        monthlyData: [],
-        topClients: [],
-        invoiceStatusDistribution: { paid: 0, pending: 0, draft: 0, overdue: 0 },
-      };
+      throw error;
     }
   }
 
   static calculateMonthlyData(invoices: any[]): Array<{ month: string; revenue: number; invoices: number }> {
-    const monthly: { [key: string]: { revenue: number; invoices: number } } = {};
-    invoices.filter((i: any) => i.status === 'paid' && i.paidDate).forEach((invoice: any) => {
-      const month = new Date(invoice.paidDate).toLocaleString('default', { month: 'short', year: '2-digit' });
-      if (!monthly[month]) {
-        monthly[month] = { revenue: 0, invoices: 0 };
-      }
-      monthly[month].revenue += invoice.amount;
+    const monthly: Record<string, { revenue: number; invoices: number }> = {};
+    invoices.filter(i => i.status === 'paid' && i.paidDate).forEach(inv => {
+      const month = new Date(inv.paidDate).toLocaleString('default', { month: 'short', year: '2-digit' });
+      if (!monthly[month]) monthly[month] = { revenue: 0, invoices: 0 };
+      monthly[month].revenue += inv.amount;
       monthly[month].invoices += 1;
     });
     return Object.entries(monthly).map(([month, data]) => ({ month, ...data }));
   }
 
   static calculateTopClients(invoices: any[]): Array<{ id: string; name: string; company?: string; totalAmount: number; totalInvoices: number }> {
-    const clientMap: { [key: string]: { id: string; name: string; company?: string; totalAmount: number; totalInvoices: number } } = {};
-    invoices.filter((i: any) => i.status === 'paid').forEach((invoice: any) => {
-      if (!clientMap[invoice.clientId]) {
-        clientMap[invoice.clientId] = {
-          id: invoice.clientId,
-          name: invoice.clientName,
-          company: invoice.clientCompany,
-          totalAmount: 0,
-          totalInvoices: 0
-        };
+    const map: Record<string, { id: string; name: string; company?: string; totalAmount: number; totalInvoices: number }> = {};
+    invoices.filter(i => i.status === 'paid').forEach(inv => {
+      if (!map[inv.clientId]) {
+        map[inv.clientId] = { id: inv.clientId, name: inv.clientName, company: inv.clientCompany, totalAmount: 0, totalInvoices: 0 };
       }
-      clientMap[invoice.clientId].totalAmount += invoice.amount;
-      clientMap[invoice.clientId].totalInvoices += 1;
+      map[inv.clientId].totalAmount += inv.amount;
+      map[inv.clientId].totalInvoices += 1;
     });
-
-    return Object.values(clientMap)
-      .sort((a, b) => b.totalAmount - a.totalAmount)
-      .slice(0, 5);
+    return Object.values(map).sort((a, b) => b.totalAmount - a.totalAmount).slice(0, 5);
   }
 
   static async addFeedback(feedback: any) {
-    try {
-      const sql = getSql();
-      const id = crypto.randomUUID();
-      const now = feedback.createdAt || new Date().toISOString();
-      await sql`
-        INSERT INTO feedback (id, type, rating, title, description, email, category, created_at)
-        VALUES (${id}, ${feedback.type}, ${feedback.rating}, ${feedback.title}, ${feedback.description}, ${feedback.email}, ${feedback.category}, ${now})
-      `;
-    } catch (error) {
-      console.error('Error adding feedback:', error);
-      throw error;
-    }
+    await prisma.feedback.create({
+      data: {
+        type: feedback.type || null,
+        rating: feedback.rating ?? null,
+        title: feedback.title || null,
+        description: feedback.description || null,
+        email: feedback.email || null,
+        category: feedback.category || null,
+        createdAt: feedback.createdAt || new Date().toISOString(),
+      },
+    });
   }
 
   static async getAllFeedback() {
     try {
-      const sql = getSql();
-      const feedback = await sql`SELECT * FROM feedback ORDER BY created_at DESC`;
-      return feedback || [];
+      return await prisma.feedback.findMany({ orderBy: { createdAt: 'desc' } });
     } catch (error) {
-      console.error('Error getting feedback:', error);
-      return [];
+      throw error;
     }
   }
 
   static async exportClientsCSV(userId: string): Promise<string> {
-    try {
-      const clients = await this.getClients(userId);
-      const headers = ['ID', 'Name', 'Email', 'Company', 'Address', 'GST Number', 'Currency', 'Active', 'Created At'];
-      
-      const escape = (val: any) => {
-        if (val === null || val === undefined) return '';
-        const str = String(val);
-        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
-      const rows = clients.map(c => [
-        c.id,
-        c.name,
-        c.email,
-        c.company || '',
-        c.address || '',
-        c.gstNumber || '',
-        c.currency || 'USD',
-        c.isActive ? 'Yes' : 'No',
-        c.createdAt
-      ]);
-
-      return [headers.join(','), ...rows.map(r => r.map(escape).join(','))].join('\n');
-    } catch (error) {
-      console.error('Error exporting clients to CSV:', error);
-      throw error;
-    }
+    const clients = await this.getClients(userId);
+    const headers = ['ID', 'Name', 'Email', 'Company', 'Address', 'GST Number', 'Currency', 'Active', 'Created At'];
+    const rows = clients.map(c => [c.id, c.name, c.email, c.company || '', c.address || '', c.gstNumber || '', c.currency || 'USD', c.isActive ? 'Yes' : 'No', c.createdAt]);
+    return '\uFEFF' + [headers.join(','), ...rows.map(r => r.map(escapeCsv).join(','))].join('\n');
   }
 
   static async getExpenses(userId: string): Promise<any[]> {
-    try {
-      const sql = getSql();
-      const expenses = await sql`SELECT * FROM expenses WHERE userid = ${userId} ORDER BY date DESC`;
-      return expenses || [];
-    } catch (error) {
-      console.error('Error fetching expenses:', error);
-      throw error;
-    }
+    return prisma.expense.findMany({ where: { userId }, orderBy: { date: 'desc' } });
   }
 
   static async exportInvoicesCSV(userId: string): Promise<string> {
-    try {
-      const invoices = await this.getInvoices(userId);
-      const headers = [
-        'Invoice ID', 'Invoice Number', 'Client Name', 'Client Email', 'Client Company', 
-        'Client Address', 'Client GST', 'Amount', 'Subtotal', 'Tax Amount', 
-        'Discount Amount', 'Status', 'Date', 'Due Date', 'Paid Date', 
-        'Payment Method', 'Created At'
-      ];
-      
-      const escape = (val: any) => {
-        if (val === null || val === undefined) return '';
-        const str = String(val);
-        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
-      const rows = invoices.map(inv => [
-        inv.id,
-        inv.invoiceNumber,
-        inv.clientName,
-        inv.clientEmail,
-        inv.clientCompany || '',
-        inv.clientAddress || '',
-        inv.clientGST || '',
-        inv.amount,
-        inv.subtotal,
-        inv.taxAmount,
-        inv.discountAmount,
-        inv.status,
-        inv.date,
-        inv.dueDate,
-        inv.paidDate || '',
-        inv.paymentMethod || '',
-        inv.createdAt
-      ]);
-
-      return [headers.join(','), ...rows.map(r => r.map(escape).join(','))].join('\n');
-    } catch (error) {
-      console.error('Error exporting invoices to CSV:', error);
-      throw error;
-    }
+    const invoices = await this.getInvoices(userId);
+    const headers = ['Invoice ID', 'Invoice Number', 'Client Name', 'Client Email', 'Client Company', 'Client Address', 'Client GST', 'Amount', 'Subtotal', 'Tax Amount', 'Discount Amount', 'Status', 'Date', 'Due Date', 'Paid Date', 'Payment Method', 'Created At'];
+    const rows = invoices.map(i => [i.id, i.invoiceNumber, i.clientName, i.clientEmail, i.clientCompany || '', i.clientAddress || '', i.clientGST || '', i.amount, i.subtotal, i.taxAmount, i.discountAmount, i.status, i.date, i.dueDate, i.paidDate || '', i.paymentMethod || '', i.createdAt]);
+    return '\uFEFF' + [headers.join(','), ...rows.map(r => r.map(escapeCsv).join(','))].join('\n');
   }
 }

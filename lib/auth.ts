@@ -4,7 +4,10 @@ import { NextRequest } from 'next/server';
 import { prisma } from './prisma';
 
 function getJwtSecret(): string {
-  const secret = process.env.JWT_SECRET || 'smartinvoice-jwt-secret-key-neon-db-2026';
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required');
+  }
   return secret;
 }
 
@@ -29,6 +32,17 @@ export interface User {
 export interface AuthResult {
   user: User;
   userId: string;
+}
+
+const USER_CACHE_TTL_MS = 15_000;
+const authState=globalThis as unknown as {smartInvoiceAuthCache?:Map<string,{user:User;expiresAt:number}>;smartInvoiceAuthLookups?:Map<string,Promise<User|null>>};
+const userCache = authState.smartInvoiceAuthCache ||= new Map<string,{user:User;expiresAt:number}>();
+const userLookups = authState.smartInvoiceAuthLookups ||= new Map<string,Promise<User|null>>();
+export class AuthBackendUnavailableError extends Error {readonly status=503;constructor(){super('Authentication service is temporarily unavailable');}}
+
+export function invalidateUserCache(userId: string) {
+  userCache.delete(userId);
+  userLookups.delete(userId);
 }
 
 function formatPrismaUser(user: any): User {
@@ -61,14 +75,15 @@ export class AuthService {
   }
 
   static generateToken(userId: string): string {
-    return jwt.sign({ userId }, getJwtSecret(), { expiresIn: '7d' });
+    return jwt.sign({ userId }, getJwtSecret(), { algorithm: 'HS256', expiresIn: '7d' });
   }
 
   static verifyToken(token: string): { userId: string } | null {
     try {
       const secret = getJwtSecret();
-      const decoded = jwt.verify(token, secret) as unknown as { userId: string };
-      return decoded;
+      const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+      if(typeof decoded==='string'||typeof decoded.userId!=='string'||!decoded.userId||typeof decoded.exp!=='number'||!Number.isFinite(decoded.exp)||decoded.exp*1000<=Date.now())return null;
+      return {userId:decoded.userId};
     } catch (error) {
       return null;
     }
@@ -120,13 +135,13 @@ export class AuthService {
       const user = await prisma.user.findUnique({
         where: { email: email.toLowerCase() },
       });
-      if (!user) return null;
+      if (!user || !password || !user.password) {
+        return null;
+      }
 
-      if (password && user.password) {
-        const isValidPassword = await this.comparePassword(password, user.password);
-        if (!isValidPassword) {
-          return null;
-        }
+      const isValidPassword = await this.comparePassword(password, user.password);
+      if (!isValidPassword) {
+        return null;
       }
 
       return formatPrismaUser(user);
@@ -137,16 +152,45 @@ export class AuthService {
   }
 
   static async getUserById(id: string): Promise<User | null> {
-    try {
+      const cached = userCache.get(id);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.user;
+      }
+      const pending=userLookups.get(id);if(pending)return pending;
+      let lookup!:Promise<User|null>;
+      lookup=(async()=>{try{
       const user = await prisma.user.findUnique({
         where: { id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          company: true,
+          address: true,
+          gstNumber: true,
+          phone: true,
+          avatar: true,
+          aiProvider: true,
+          aiApiKey: true,
+          aiModel: true,
+          aiBaseUrl: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
       if (!user) return null;
-      return formatPrismaUser(user);
+      const formatted = formatPrismaUser(user);
+      if(userLookups.get(id)===lookup){
+        if(userCache.size>=1000){userCache.forEach((value,key)=>{if(value.expiresAt<=Date.now())userCache.delete(key);});if(userCache.size>=1000)userCache.delete(userCache.keys().next().value!);}
+        userCache.set(id, { user: formatted, expiresAt: Date.now() + USER_CACHE_TTL_MS });
+      }
+      return formatted;
     } catch (error) {
-      console.error('Error getting user by id via Prisma:', error);
-      return null;
-    }
+      console.error('Authentication database lookup failed',{code:(error as any)?.code||'INTERNAL'});
+      throw new AuthBackendUnavailableError();
+    }})();
+    userLookups.set(id,lookup);
+    try{return await lookup;}finally{if(userLookups.get(id)===lookup)userLookups.delete(id);}
   }
 
   static async userExists(email: string): Promise<boolean> {
@@ -212,7 +256,7 @@ export class AuthService {
 
       if (authHeader && authHeader.startsWith('Bearer ')) {
         const candidate = authHeader.substring(7).trim();
-        if (candidate && candidate !== 'null' && candidate !== 'undefined') {
+        if (candidate && candidate !== 'null' && candidate !== 'undefined' && candidate !== 'cookie-session') {
           token = candidate;
         }
       }
@@ -232,6 +276,7 @@ export class AuthService {
       const user = await this.getUserById(decoded.userId);
       return user;
     } catch (error) {
+      if(error instanceof AuthBackendUnavailableError)throw error;
       console.error('Error in getUserFromRequest:', error);
       return null;
     }

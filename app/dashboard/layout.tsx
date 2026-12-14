@@ -107,10 +107,10 @@ export default function DashboardLayout({
     if (sidebarReady) window.localStorage.setItem('smartinvoice-sidebar-expanded-v4', String(workspaceSidebarExpanded));
   }, [workspaceSidebarExpanded, sidebarReady]);
 
-  // Protect all dashboard routes except /dashboard/create (Guest allowed)
+  // Show Coming Soon for non-create dashboard routes when unauthenticated (Guest invoice creation allowed)
   useEffect(() => {
     if (!loading && !user && !pathname.startsWith('/dashboard/create') && !allowDashboardPreview) {
-      router.push(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+      router.replace('/coming-soon');
     }
   }, [user, loading, pathname, router, allowDashboardPreview]);
 
@@ -430,23 +430,25 @@ export default function DashboardLayout({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {user&&<WorkspaceSelector/>}
-            <Link href="/dashboard/settings#billing" className="runey-primary hidden h-9 gap-1.5 px-3 text-xs sm:inline-flex"><Crown className="h-3.5 w-3.5"/>Upgrade</Link>
-            <Button variant="outline" size="sm" asChild className="hidden h-9 gap-2 rounded-full border-white/[0.07] bg-[#141414] px-3 text-[11px] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white sm:inline-flex">
-              <Link href="/dashboard/time" aria-label="Time tracker" title="Time tracker"><MacIcon icon={Timer} tint="slate" size="sm" /><span className={isInvoiceEditor ? 'sr-only' : ''}>Time tracker</span></Link>
-            </Button>
-            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search pages" title="Search pages (⌘K)" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.07] bg-[#141414] text-zinc-400 transition hover:bg-[#1b1b1b] hover:text-white">
-              <Search className="h-4 w-4" />
-            </button>
-            <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-full border-white/[0.07] bg-[#141414] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white">
-              <Link href="/dashboard/reminders">
-                <MacIcon icon={Bell} tint="slate" size="sm" />
-                <span className="sr-only">Reminders</span>
-              </Link>
-            </Button>
-            {user && <div aria-label={user.name || 'User account'} title={user.name || 'User account'} className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#335b24] bg-[#78ba39] text-[13px] font-medium text-[#14220d]">{(user.name || 'U').charAt(0).toUpperCase()}</div>}
-          </div>
+          {user && (
+            <div className="flex items-center gap-2">
+              <WorkspaceSelector/>
+              <Link href="/dashboard/settings#billing" className="runey-primary hidden h-9 gap-1.5 px-3 text-xs sm:inline-flex"><Crown className="h-3.5 w-3.5"/>Upgrade</Link>
+              <Button variant="outline" size="sm" asChild className="hidden h-9 gap-2 rounded-full border-white/[0.07] bg-[#141414] px-3 text-[11px] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white sm:inline-flex">
+                <Link href="/dashboard/time" aria-label="Time tracker" title="Time tracker"><MacIcon icon={Timer} tint="slate" size="sm" /><span className={isInvoiceEditor ? 'sr-only' : ''}>Time tracker</span></Link>
+              </Button>
+              <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search pages" title="Search pages (⌘K)" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.07] bg-[#141414] text-zinc-400 transition hover:bg-[#1b1b1b] hover:text-white">
+                <Search className="h-4 w-4" />
+              </button>
+              <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-full border-white/[0.07] bg-[#141414] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white">
+                <Link href="/dashboard/reminders">
+                  <MacIcon icon={Bell} tint="slate" size="sm" />
+                  <span className="sr-only">Reminders</span>
+                </Link>
+              </Button>
+              <div aria-label={user.name || 'User account'} title={user.name || 'User account'} className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#335b24] bg-[#78ba39] text-[13px] font-medium text-[#14220d]">{(user.name || 'U').charAt(0).toUpperCase()}</div>
+            </div>
+          )}
         </header>
 
         {/* Page Content */}

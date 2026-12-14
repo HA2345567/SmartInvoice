@@ -1,55 +1,36 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {getWorkspaceUser} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { DatabaseService } from '@/lib/database';
-import { AuthService } from '@/lib/auth';
+import { invalidateInvoicesCache } from '@/lib/database';
+import { prisma } from '@/lib/prisma';
+import { deliverOwnedInvoice } from '@/lib/invoice-delivery';
 import { EmailService } from '@/lib/email-service';
 import { PremiumPDFGenerator } from '@/lib/pdf-generator';
+import { mapInvoiceToPdfData } from '@/lib/invoice-pdf-mapper';
+import { checkRateLimit } from '@/lib/rate-limit';
 
-export async function POST(
+async function POSTHandler(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await AuthService.getUserFromRequest(request);
+    const user = await getWorkspaceUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const invoice = await DatabaseService.getInvoiceById(user.id, params.id);
-    if (!invoice) {
-      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+    const rl = checkRateLimit(`invoice:send:${user.id}`, 20, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded. Please wait before sending more emails.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
     }
 
-    if (!invoice.clientEmail || !invoice.invoiceNumber) {
-      return NextResponse.json({ error: 'Invoice is missing client email or invoice number. Please check the invoice data.' }, { status: 400 });
-    }
-
+    const outcome = await deliverOwnedInvoice(prisma,user.id,params.id,async invoice => {
     // Generate PDF
     const generator = new PremiumPDFGenerator();
-    const pdfBuffer = generator.generatePDF({
-      invoiceNumber: invoice.invoiceNumber,
-      date: invoice.date,
-      dueDate: invoice.dueDate,
-      clientName: invoice.clientName,
-      clientEmail: invoice.clientEmail,
-      clientCompany: invoice.clientCompany,
-      clientAddress: invoice.clientAddress,
-      clientGST: invoice.clientGST,
-      clientCurrency: invoice.clientCurrency,
-      items: invoice.items,
-      notes: invoice.notes,
-      terms: invoice.terms,
-      subtotal: invoice.subtotal,
-      taxAmount: invoice.taxAmount,
-      discountAmount: invoice.discountAmount,
-      amount: invoice.amount,
-      taxRate: invoice.taxRate,
-      discountRate: invoice.discountRate,
-      paymentLink: invoice.paymentLink,
-      companyName: user.company || 'SmartInvoice',
-      companyAddress: 'Your Company Address\nCity, State - PIN',
-      companyGST: 'Your GST Number',
-      companyEmail: user.email,
-    });
+    const pdfBuffer = generator.generatePDF(mapInvoiceToPdfData(invoice, user, 'DUE'));
 
     // Send email using Nodemailer
     const emailService = new EmailService(); // Uses Gmail env vars by default
@@ -59,8 +40,8 @@ export async function POST(
       html: EmailService.generateInvoiceEmail(invoice, {
         name: user.company || user.name,
         email: user.email,
-        address: 'Your Company Address\nCity, State - PIN',
-        gst: 'Your GST Number',
+        address: user.companyAddress || '',
+        gst: user.companyGST || '',
       }),
       attachments: [
         {
@@ -71,33 +52,18 @@ export async function POST(
       ],
     });
 
-    if (emailSent) {
-      // Update invoice status
-      await DatabaseService.updateInvoice(user.id, params.id, {
-        status: 'sent',
-        emailSent: true,
-      });
-      return NextResponse.json({
-        success: true,
-        message: 'Invoice sent successfully via email (Gmail/Nodemailer)',
-      });
-    } else {
-      console.error('[Nodemailer] Email sending failed');
-      await DatabaseService.updateInvoice(user.id, params.id, {
-        status: 'sent',
-        emailSent: false,
-      });
-      return NextResponse.json({
-        success: false,
-        message: 'Invoice marked as sent (email delivery failed)',
-        warning: 'Email could not be delivered, but invoice status updated',
-      });
-    }
+      return emailSent;
+    });
+    if(outcome.status===200)invalidateInvoicesCache(user.id);
+    return NextResponse.json({success:outcome.status===200,...(outcome.status===200?{message:outcome.message,alreadySent:outcome.alreadySent}:{error:outcome.message})},{status:outcome.status});
+
   } catch (error) {
     console.error('Send invoice error:', error);
     return NextResponse.json({
       error: 'Failed to send invoice',
-      details: error instanceof Error ? error.message : 'Unknown error',
+
     }, { status: 500 });
   }
 }
+
+export const POST=withWorkspaceAccess(POSTHandler);

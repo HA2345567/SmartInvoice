@@ -27,18 +27,33 @@ export async function GET(request: NextRequest) {
   // Validate state
   const savedState = request.cookies.get('oauth_state')?.value;
   if (!savedState || savedState !== state) {
-    console.error('OAuth state mismatch:', { savedState, state });
+    // Never log OAuth state: it is a short-lived bearer value and can contain
+    // the caller's post-login path.
+    console.warn('OAuth state validation failed');
     return NextResponse.redirect(
       new URL('/auth/login?error=invalid_state', origin)
     );
   }
 
-  // Extract redirect target from state
+  const codeVerifier = request.cookies.get('oauth_pkce_verifier')?.value;
+  if (!codeVerifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
+    const response = NextResponse.redirect(
+      new URL('/auth/login?error=invalid_oauth_session', origin)
+    );
+    response.cookies.delete('oauth_state');
+    response.cookies.delete('oauth_pkce_verifier');
+    return response;
+  }
+
+  // Extract and validate redirect target from state (relative paths only)
   let redirectTarget = '/dashboard';
   const stateParts = state.split(':');
   if (stateParts.length > 1 && stateParts[1]) {
     try {
-      redirectTarget = decodeURIComponent(stateParts[1]);
+      const candidate = decodeURIComponent(stateParts[1]);
+      if (candidate.startsWith('/') && !candidate.startsWith('//') && !candidate.startsWith('/\\')) {
+        redirectTarget = candidate;
+      }
     } catch {
       redirectTarget = '/dashboard';
     }
@@ -55,24 +70,29 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const tokenParams: Record<string, string> = {
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: callbackUrl,
+      grant_type: 'authorization_code',
+    };
+    if (codeVerifier) {
+      tokenParams.code_verifier = codeVerifier;
+    }
+
     // 1. Exchange code for access token & ID token
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({
-        code,
-        client_id: clientId,
-        client_secret: clientSecret,
-        redirect_uri: callbackUrl,
-        grant_type: 'authorization_code',
-      }),
+      body: new URLSearchParams(tokenParams),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!tokenRes.ok) {
-      const errData = await tokenRes.text();
-      console.error('Google token exchange error:', errData);
+      console.error('Google token exchange failed', { status: tokenRes.status });
       return NextResponse.redirect(
         new URL('/auth/login?error=token_exchange_failed', origin)
       );
@@ -86,6 +106,7 @@ export async function GET(request: NextRequest) {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!userRes.ok) {
@@ -97,9 +118,9 @@ export async function GET(request: NextRequest) {
 
     const googleProfile = await userRes.json();
 
-    if (!googleProfile.email) {
+    if (!googleProfile.email || googleProfile.email_verified !== true) {
       return NextResponse.redirect(
-        new URL('/auth/login?error=email_not_provided', origin)
+        new URL('/auth/login?error=email_not_verified', origin)
       );
     }
 
@@ -113,27 +134,33 @@ export async function GET(request: NextRequest) {
     // 4. Generate SmartInvoice JWT token
     const token = AuthService.generateToken(user.id);
 
-    // 5. Redirect to intermediate callback page to synchronize client state
+    // 5. Redirect to intermediate callback page to synchronize client state (no token in URL)
     const callbackRedirect = new URL('/auth/callback', origin);
-    callbackRedirect.searchParams.set('token', token);
     callbackRedirect.searchParams.set('redirect', redirectTarget);
 
     const response = NextResponse.redirect(callbackRedirect);
 
-    // Set auth-token cookie (1 week)
+    // Set httpOnly auth-token cookie (1 week)
+    response.cookies.set('active-workspace','',{httpOnly:true,sameSite:'lax',path:'/',secure:process.env.NODE_ENV==='production',maxAge:0});
     response.cookies.set('auth-token', token, {
+      httpOnly: true,
       path: '/',
       maxAge: 604800,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
     });
 
-    // Clear oauth_state cookie
+    // Clear OAuth cookies
     response.cookies.delete('oauth_state');
+    response.cookies.delete('oauth_pkce_verifier');
 
     return response;
   } catch (err) {
-    console.error('Google OAuth callback error:', err);
+    // Fetch errors can include request details. Keep credentials and OAuth
+    // codes out of logs while preserving a small diagnostic signal.
+    console.error('Google OAuth callback failed', {
+      name: err instanceof Error ? err.name : 'UnknownError',
+    });
     return NextResponse.redirect(
       new URL('/auth/login?error=unexpected_oauth_error', origin)
     );

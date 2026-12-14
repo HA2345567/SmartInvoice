@@ -1,45 +1,25 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { DatabaseService } from '@/lib/database';
-import { PaymentService } from '@/lib/payment-service';
-import { verifyAuth } from '@/lib/auth';
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {NextRequest,NextResponse} from 'next/server';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
+import {prisma} from '@/lib/prisma';
+import {PaymentService,PaymentConfigurationError} from '@/lib/payment-service';
+export const dynamic='force-dynamic';
+async function POSTHandler(req:NextRequest,{params}:{params:{id:string}}){
+ const user=await getAuthUser(req);if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+ try{
+  const paymentLink=await prisma.$transaction(async tx=>{
+   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payment:${params.id}`}))`;
+   const invoice=await tx.invoice.findFirst({where:{id:params.id,userId:user.id}});
+   if(!invoice)throw new Error('NOT_FOUND');
+   if(!['sent','overdue'].includes(invoice.status||''))throw new Error('INVALID_STATE');
+   if(invoice.paymentLink)return invoice.paymentLink;
+   const link=await new PaymentService().createPaymentLinkForInvoice(invoice);
+   if(!link.short_url?.startsWith('https://')||link.reference_id!==invoice.id)throw new Error('Invalid payment provider response');
+   await tx.invoice.update({where:{id:invoice.id},data:{paymentLink:link.short_url,metadata:{...((invoice.metadata as any)||{}),providerPaymentLinkId:link.id},updatedAt:new Date().toISOString()}});
+   return link.short_url;
+  },{maxWait:5000,timeout:20000});
+  return NextResponse.json({paymentLink});
+ }catch(e){const message=e instanceof Error?e.message:'';const status=e instanceof PaymentConfigurationError?503:message==='NOT_FOUND'?404:message==='INVALID_STATE'?409:502;return NextResponse.json({error:status===503?'Payments are not configured':status===404?'Invoice not found':status===409?'Only sent or overdue invoices can receive payment links':'Unable to create payment link. Please retry or contact support.'},{status});}
+}
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  try {
-    const auth = await verifyAuth(req);
-    if (!auth) {
-      return new NextResponse(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
-    }
-
-    const invoiceId = params.id;
-    if (!invoiceId) {
-      return new NextResponse(JSON.stringify({ error: 'Invoice ID is required' }), { status: 400 });
-    }
-
-    const invoice = await DatabaseService.getInvoiceById(auth.userId, invoiceId);
-
-    if (!invoice) {
-      return new NextResponse(JSON.stringify({ error: 'Invoice not found' }), { status: 404 });
-    }
-    
-    // Ensure the invoice is in a state that can be paid
-    if (invoice.status === 'paid' || invoice.status === 'draft') {
-      return new NextResponse(JSON.stringify({ error: `Invoice cannot be paid. Status: ${invoice.status}` }), { status: 400 });
-    }
-
-    const paymentService = new PaymentService();
-    const paymentLink = await paymentService.createPaymentLinkForInvoice(invoice);
-
-    if (!paymentLink) {
-      return new NextResponse(JSON.stringify({ error: 'Failed to create payment link' }), { status: 500 });
-    }
-
-    // Update the invoice with the payment link
-    await DatabaseService.updateInvoice(auth.userId, invoiceId, { paymentLink });
-
-    return NextResponse.json({ paymentLink });
-
-  } catch (error) {
-    console.error('[INVOICE_PAY]', error);
-    return new NextResponse(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
-  }
-} 
+export const POST=withWorkspaceAccess(POSTHandler);

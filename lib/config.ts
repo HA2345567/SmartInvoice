@@ -16,7 +16,7 @@ class Config {
     this.config = {
       NODE_ENV: (process.env.NODE_ENV as 'development' | 'production' | 'test') || 'development',
       DATABASE_URL: process.env.DATABASE_URL || 'postgresql://placeholder',
-      JWT_SECRET: process.env.JWT_SECRET || 'c2stbGl2ZV8xNzE5OTMxMTgyWnp1am1tZmpqQ0dCeWVWcDJlQllKN09NUGVzQnNuZ1p2d0VvQW50a2o2UVk0dG1R',
+      JWT_SECRET: process.env.JWT_SECRET || '',
       EMAIL_HOST: process.env.EMAIL_HOST,
       EMAIL_PORT: process.env.EMAIL_PORT || '587',
       EMAIL_SECURE: process.env.EMAIL_SECURE || 'false',

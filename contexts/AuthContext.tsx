@@ -35,61 +35,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const setAuthToken = (token: string | null) => {
+  const clearLegacyClientTokens = () => {
     if (typeof window === 'undefined') return;
-    if (token) {
-      localStorage.setItem('auth-token', token);
-      document.cookie = `auth-token=${token}; path=/; max-age=604800; SameSite=Lax`;
-    } else {
-      localStorage.removeItem('auth-token');
-      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    }
+    localStorage.removeItem('auth-token');
+    localStorage.removeItem('token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_refresh_token');
   };
 
-  const getStoredToken = (): string | null => {
-    if (typeof window === 'undefined') return null;
-    const stored = localStorage.getItem('auth-token');
-    if (stored) return stored;
-    // Fallback: check document.cookie
-    const match = document.cookie.match(/(?:^|;\s*)auth-token=([^;]+)/);
-    if (match && match[1]) {
-      const cookieToken = decodeURIComponent(match[1]);
-      localStorage.setItem('auth-token', cookieToken);
-      return cookieToken;
-    }
-    return null;
-  };
-
-  // Check auth status on mount
+  // Check auth status on mount via httpOnly cookie
   useEffect(() => {
     let mounted = true;
 
     const initAuth = async () => {
       try {
-        const token = getStoredToken();
-        if (!token) {
-          if (mounted) setLoading(false);
-          return;
-        }
-
+        clearLegacyClientTokens();
         const res = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${token}` }
+          credentials: 'include',
         });
 
         if (res.ok) {
           const data = await res.json();
           if (mounted && data.user) {
             setUser(data.user);
-            setSession({ access_token: token, user: data.user });
-          } else {
-            setAuthToken(null);
+            // This sentinel prevents legacy localStorage tokens from being
+            // reused. The API auth helper ignores it and uses the HttpOnly cookie.
+            setSession({ access_token: 'cookie-session', user: data.user });
           }
-        } else {
-          setAuthToken(null);
         }
       } catch (err) {
         console.error('Init auth error:', err);
-        setAuthToken(null);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -114,9 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: data.error || 'Login failed' };
       }
 
-      setAuthToken(data.token);
       setUser(data.user);
-      setSession({ access_token: data.token, user: data.user });
+      setSession({ access_token: 'cookie-session', user: data.user });
       router.push('/dashboard');
       return { success: true };
     } catch (err: any) {
@@ -139,9 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: data.error || 'Sign up failed' };
       }
 
-      setAuthToken(data.token);
       setUser(data.user);
-      setSession({ access_token: data.token, user: data.user });
+      setSession({ access_token: 'cookie-session', user: data.user });
       router.push('/dashboard');
       return { success: true };
     } catch (err: any) {
@@ -150,23 +123,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
-  const loginWithToken = useCallback(async (token: string, targetRedirect = '/dashboard') => {
+  const loginWithToken = useCallback(async (_token: string, targetRedirect = '/dashboard') => {
     try {
       setLoading(true);
-      setAuthToken(token);
+      const safeRedirect =
+        targetRedirect.startsWith('/') && !targetRedirect.startsWith('//') ? targetRedirect : '/dashboard';
       const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: 'include',
       });
       if (res.ok) {
         const data = await res.json();
         if (data.user) {
           setUser(data.user);
-          setSession({ access_token: token, user: data.user });
-          router.push(targetRedirect);
+          setSession({ access_token: 'cookie-session', user: data.user });
+          router.push(safeRedirect);
           return { success: true };
         }
       }
-      setAuthToken(null);
       return { success: false, error: 'Failed to verify session' };
     } catch (err: any) {
       console.error('Login with token error:', err);
@@ -177,7 +150,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const signOut = useCallback(async () => {
-    setAuthToken(null);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {}
+    clearLegacyClientTokens();
     setUser(null);
     setSession(null);
     router.push('/auth/login');
@@ -185,16 +161,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const token = getStoredToken();
-      if (!token) return;
       const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: 'include',
       });
       if (res.ok) {
         const data = await res.json();
         if (data.user) {
           setUser(data.user);
-          setSession({ access_token: token, user: data.user });
+          setSession({ access_token: '', user: data.user });
         }
       }
     } catch (err) {

@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthService } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import {z} from 'zod';
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`auth:signup:${ip}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many signup attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
-    const { email, password, name, company } = body;
+    const parsed=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),password:z.string().min(8).max(72),name:z.string().trim().min(1).max(200),company:z.string().trim().max(200).optional()}).safeParse(body);
+    if(!parsed.success)return NextResponse.json({error:'Enter a valid email, name and password (8–72 characters).'},{status:400});
+    const { email, password, name, company } = parsed.data;
 
     if (!email || !password || !name) {
       return NextResponse.json(
@@ -37,12 +50,22 @@ export async function POST(request: NextRequest) {
 
     const token = AuthService.generateToken(user.id);
 
-    return NextResponse.json({
-      user,
-      token,
+    const {aiApiKey,...safeUser}=user;
+    const response = NextResponse.json({
+      user:{...safeUser,hasAiApiKey:Boolean(aiApiKey)},
       message: 'Account created successfully!'
     });
+    response.cookies.set('active-workspace','',{httpOnly:true,sameSite:'lax',path:'/',secure:process.env.NODE_ENV==='production',maxAge:0});
+    response.cookies.set('auth-token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return response;
   } catch (error) {
+    if(error instanceof SyntaxError)return NextResponse.json({error:'Invalid JSON'},{status:400});
     console.error('Signup error:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' },

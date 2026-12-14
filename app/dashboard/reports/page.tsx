@@ -7,16 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  FileBarChart,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  Building2,
-  Wallet,
-  PieChart,
-  Download,
-  Loader2,
+import { 
+  FileBarChart, 
+  TrendingUp, 
+  TrendingDown, 
+  DollarSign, 
+  Building2, 
+  Wallet, 
+  PieChart, 
+  Download, 
+  Loader2, 
   Calendar,
   RotateCw,
   Scale,
@@ -90,7 +90,7 @@ function AccountingReports() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('profit-loss');
-
+  
   const [profitLoss, setProfitLoss] = useState<{
     period?: { startDate: string; endDate: string };
     summary: ProfitLossSummary;
@@ -343,22 +343,22 @@ function AccountingReports() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-3 h-auto bg-dashboard-surface p-1 rounded-xl border border-dashboard-border">
-          <TabsTrigger
-            value="profit-loss"
+          <TabsTrigger 
+            value="profit-loss" 
             className="data-[state=active]:bg-dashboard-raised data-[state=active]:text-[#d4d4d8] text-xs sm:text-sm py-2.5 font-bold"
           >
             <TrendingUp className="w-4 h-4 mr-2" />
             Profit & Loss
           </TabsTrigger>
-          <TabsTrigger
-            value="balance-sheet"
+          <TabsTrigger 
+            value="balance-sheet" 
             className="data-[state=active]:bg-dashboard-raised data-[state=active]:text-[#d4d4d8] text-xs sm:text-sm py-2.5 font-bold"
           >
             <Building2 className="w-4 h-4 mr-2" />
             Balance Sheet
           </TabsTrigger>
-          <TabsTrigger
-            value="cash-flow"
+          <TabsTrigger 
+            value="cash-flow" 
             className="data-[state=active]:bg-dashboard-raised data-[state=active]:text-[#d4d4d8] text-xs sm:text-sm py-2.5 font-bold"
           >
             <Wallet className="w-4 h-4 mr-2" />
@@ -501,8 +501,8 @@ function AccountingReports() {
 
                   {/* Net Profit Banner */}
                   <div className={`flex items-center justify-between p-4 rounded-xl border ${
-                    profitLoss.summary.netProfit >= 0
-                      ? 'bg-[#d4d4d8]/10 border-[#d4d4d8]/30'
+                    profitLoss.summary.netProfit >= 0 
+                      ? 'bg-[#d4d4d8]/10 border-[#d4d4d8]/30' 
                       : 'bg-red-500/10 border-red-500/30'
                   }`}>
                     <div>
@@ -538,7 +538,7 @@ function AccountingReports() {
                             <span className="font-mono font-bold text-[#d4d4d8]">{formatCurrency(client.amount)}</span>
                           </div>
                           <div className="w-full bg-[#2e3338] rounded-full h-2 overflow-hidden">
-                            <div
+                            <div 
                               className="bg-[#d4d4d8] h-2 rounded-full transition-all duration-500"
                               style={{ width: `${Math.max(percentage, 2)}%` }}
                             />

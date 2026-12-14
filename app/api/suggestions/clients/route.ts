@@ -1,13 +1,15 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {getWorkspaceUser} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { DatabaseService } from '@/lib/database-enhanced';
+import { DatabaseService } from '@/lib/database';
 import { AuthService } from '@/lib/auth';
 import { SmartSuggestionsService } from '@/lib/smart-suggestions';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   try {
-    const user = await AuthService.getUserFromRequest(request);
+    const user = await getWorkspaceUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -40,3 +42,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to fetch client suggestions' }, { status: 500 });
   }
 }
+export const GET=withWorkspaceAccess(GETHandler);

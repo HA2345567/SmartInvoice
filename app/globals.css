@@ -864,15 +864,10 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* Keep application icons quiet and consistent with the monochrome Mac-style UI. */
+/* Inherit button/link contrast cleanly on both dark surfaces and light invoice paper. */
 svg.lucide {
-  color: #a1a1aa !important;
+  color: currentColor;
   stroke-width: 1.75;
-}
-
-button:hover svg.lucide,
-a:hover svg.lucide {
-  color: #e4e4e7 !important;
 }
 
 /* Global Keyboard Focus Accessibility */

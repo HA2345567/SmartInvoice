@@ -1,6 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { PenTool, Plus, X } from 'lucide-react';
+import { Great_Vibes } from 'next/font/google';
+
+const luxurySignatureFont = Great_Vibes({ subsets: ['latin'], weight: '400', display: 'swap' });
 import { invoiceAdjustments, adjustmentCurrency } from '@/lib/invoice-adjustments';
 type Props = {data:any;set:(key:string,value:any)=>void;totals:{subtotal:number;discountAmount:number;taxAmount:number;total:number}};
 export function InvoiceTotalsEditor({data,set,totals}:Props) {
@@ -21,5 +24,5 @@ export function InvoiceTotalsEditor({data,set,totals}:Props) {
  </section>;
 }
 export function InvoiceSignature({data,set}:Pick<Props,'data'|'set'>) {
- return <section className="invoice-signature-section" aria-label="Invoice signature">{!data.showSignature?<button type="button" className="invoice-signature-add" data-pdf-hide onClick={()=>set('showSignature',true)}><Plus size={12}/>Signature</button>:<><div className="invoice-signature-heading"><span>Authorized signature</span><button type="button" aria-label="Remove signature" data-pdf-hide onClick={()=>{set('showSignature',false);set('signatureName','');}}><X size={14}/></button></div><label className="invoice-signature-label" data-pdf-hide><span className="sr-only">Signatory name</span><input aria-label="Signatory name" maxLength={100} value={data.signatureName||''} placeholder="Type your full name" onChange={e=>set('signatureName',e.target.value)}/></label>{data.signatureName&&<><div className="invoice-signature-ink" aria-label={`Signature of ${data.signatureName}`}>{data.signatureName}</div><p className="invoice-signature-caption">{data.signatureName}</p></>}</>}</section>;
+ return <section className="invoice-signature-section" aria-label="Invoice signature">{!data.showSignature?<button type="button" className="invoice-signature-add" data-pdf-hide onClick={()=>set('showSignature',true)}><PenTool size={12} className="invoice-signature-pen"/><span>Signature</span></button>:<div className="invoice-signature-card"><div className="invoice-signature-heading"><span>Authorized Signature</span><button type="button" aria-label="Remove signature" data-pdf-hide onClick={()=>{set('showSignature',false);set('signatureName','');}}><X size={13}/></button></div><label className="invoice-signature-label" data-pdf-hide><span className="sr-only">Signatory name</span><input aria-label="Signatory name" maxLength={100} value={data.signatureName||''} placeholder="Type your full name" onChange={e=>set('signatureName',e.target.value)}/></label>{data.signatureName&&<div className="invoice-signature-render"><div className={`invoice-signature-ink ${luxurySignatureFont.className}`} aria-label={`Signature of ${data.signatureName}`}>{data.signatureName}</div><svg className="invoice-signature-flourish" viewBox="0 0 220 12" fill="none" aria-hidden="true"><path d="M4 8.5C58 3.2 136 2.1 216 7.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" opacity="0.45"/><path d="M24 10.5C82 6.8 144 6.4 192 9.4" stroke="currentColor" strokeWidth="0.7" strokeLinecap="round" opacity="0.25"/></svg><div className="invoice-signature-caption"><strong>{data.signatureName}</strong><span>Authorized Signatory</span></div></div>}</div>}</section>;
 }

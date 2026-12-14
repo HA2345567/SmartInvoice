@@ -1,11 +1,38 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth-helpers';
-import { getNeonSql } from '@/lib/database-config';
+import { z } from 'zod';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
+import { prisma } from '@/lib/prisma';
+
+const safeReceiptUrl = z.string().trim().max(2048).refine(
+  (v) => /^https?:\/\//i.test(v) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(v),
+  'Invalid receipt URL'
+);
+
+const CreateExpenseSchema = z.object({
+  description: z.string().trim().min(1).max(500),
+  amount: z.coerce.number().finite().positive().max(1_000_000_000),
+  date: z.string().trim().max(40).optional(),
+  category: z.string().trim().max(100).optional(),
+  subcategory: z.string().trim().max(100).nullable().optional(),
+  vendor: z.string().trim().max(200).nullable().optional(),
+  paymentMethod: z.string().trim().max(64).nullable().optional(),
+  receiptUrl: safeReceiptUrl.nullable().optional().or(z.literal('')),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  isRecurring: z.boolean().optional(),
+  recurringFrequency: z.string().trim().max(40).nullable().optional(),
+  aiCategorized: z.boolean().optional(),
+  currency: z.string().trim().min(1).max(10).optional(),
+});
+
+const UpdateExpenseSchema = CreateExpenseSchema.extend({
+  id: z.string().trim().min(1).max(80),
+});
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-function categorizeExpense(description: string, vendor?: string, amount?: number): { category: string; subcategory?: string } {
+function categorizeExpense(description: string, vendor?: string): { category: string; subcategory?: string } {
   const text = `${description} ${vendor || ''}`.toLowerCase();
 
   if (text.match(/flight|airline|uber|lyft|taxi|hotel|motel|airbnb|booking|travel|train|bus|metro|parking|gas|fuel|petrol|diesel/)) {
@@ -48,25 +75,48 @@ function categorizeExpense(description: string, vendor?: string, amount?: number
   return { category: 'Other', subcategory: 'General' };
 }
 
-export async function GET(request: NextRequest) {
+function transformExpense(data: any): any {
+  if (!data) return null;
+  return {
+    id: data.id,
+    userId: data.userId,
+    description: data.description,
+    amount: Number(data.amount || 0),
+    date: data.date,
+    category: data.category,
+    subcategory: data.subcategory,
+    vendor: data.vendor,
+    paymentMethod: data.paymentMethod,
+    receiptUrl: data.receiptUrl,
+    notes: data.notes,
+    isRecurring: data.isRecurring,
+    recurringFrequency: data.recurringFrequency,
+    aiCategorized: data.aiCategorized,
+    currency: data.currency || 'USD',
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
+
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
 
-    let expenses: any[];
-    if (category && category !== 'all') {
-      expenses = await sql`SELECT * FROM expenses WHERE userid = ${user.id} AND category = ${category} ORDER BY date DESC`;
-    } else {
-      expenses = await sql`SELECT * FROM expenses WHERE userid = ${user.id} ORDER BY date DESC`;
-    }
+    const expenses = await prisma.expense.findMany({
+      where: {
+        userId: user.id,
+        ...(category && category !== 'all' ? { category } : {}),
+      },
+      orderBy: { date: 'desc' },
+    });
 
-    const transformed = (expenses || []).map(transformExpense);
+    const transformed = expenses.map(transformExpense);
     const count = transformed.length;
     const total = transformed.reduce((sum: number, exp: any) => sum + (exp.amount || 0), 0);
     const categoryBreakdown = transformed.reduce((acc: any, exp: any) => {
@@ -75,155 +125,153 @@ export async function GET(request: NextRequest) {
       return acc;
     }, {});
 
-    return NextResponse.json({
-      expenses: transformed,
-      summary: {
-        total,
-        count,
-        categoryBreakdown
+    return NextResponse.json(
+      {
+        expenses: transformed,
+        summary: {
+          total,
+          count,
+          categoryBreakdown,
+        },
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
       }
-    }, {
-      headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-      }
-    });
+    );
   } catch (error) {
     console.error('Get expenses error:', error);
-    return NextResponse.json({
-      expenses: [],
-      summary: {
-        total: 0,
-        count: 0,
-        categoryBreakdown: {}
+    return NextResponse.json(
+      { error: 'Failed to fetch expenses' },
+      {
+        status: 500,
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
       }
-    }, {
-      headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-      }
-    });
+    );
   }
 }
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
-    const data = await request.json();
-
-    if (!data.description || !data.amount) {
-      return NextResponse.json({
-        error: 'Description and amount are required'
-      }, { status: 400 });
+    const raw = await request.json().catch(() => null);
+    const parsed = CreateExpenseSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid expense data' }, { status: 400 });
     }
+    const data = parsed.data;
+    const amount = data.amount;
 
-    const amount = parseFloat(data.amount);
-    if (isNaN(amount) || amount <= 0) {
-      return NextResponse.json({
-        error: 'Please enter a valid amount greater than 0'
-      }, { status: 400 });
-    }
-
-    const autoCategory = categorizeExpense(data.description, data.vendor, amount);
+    const autoCategory = categorizeExpense(data.description, data.vendor || undefined);
     const category = data.category || autoCategory.category;
     const subcategory = data.subcategory || autoCategory.subcategory;
-    const id = crypto.randomUUID();
     const now = new Date().toISOString();
 
-    const result = await sql`
-      INSERT INTO expenses (
-        id, userid, description, amount, date, category, subcategory, vendor, paymentmethod, receipturl, notes, isrecurring, recurringfrequency, aicategorized, currency, createdat, updatedat
-      ) VALUES (
-        ${id}, ${user.id}, ${data.description.trim()}, ${amount}, ${data.date || now.split('T')[0]}, ${category}, ${subcategory || null}, ${data.vendor?.trim() || null}, ${data.paymentMethod || null}, ${data.receiptUrl || null}, ${data.notes?.trim() || null}, ${data.isRecurring ?? false}, ${data.recurringFrequency || null}, ${data.aiCategorized ?? false}, ${data.currency || 'USD'}, ${now}, ${now}
-      )
-      RETURNING *
-    `;
+    const created = await prisma.expense.create({
+      data: {
+        userId: user.id,
+        description: data.description,
+        amount,
+        date: data.date || now.split('T')[0],
+        category,
+        subcategory: subcategory || null,
+        vendor: data.vendor || null,
+        paymentMethod: data.paymentMethod || null,
+        receiptUrl: data.receiptUrl || null,
+        notes: data.notes || null,
+        isRecurring: data.isRecurring ?? false,
+        recurringFrequency: data.recurringFrequency || null,
+        aiCategorized: data.aiCategorized ?? false,
+        currency: data.currency || 'USD',
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
 
     return NextResponse.json({
       success: true,
-      expense: transformExpense(result[0]),
-      message: 'Expense created successfully'
+      expense: transformExpense(created),
+      message: 'Expense created successfully',
     });
   } catch (error) {
     console.error('Create expense error:', error);
-    return NextResponse.json({
-      error: 'Failed to create expense',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to create expense' },
+      { status: 500 }
+    );
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function PUTHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
-    const data = await request.json();
-
-    if (!data.id) {
-      return NextResponse.json({ error: 'Expense ID is required' }, { status: 400 });
+    const raw = await request.json().catch(() => null);
+    const parsed = UpdateExpenseSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid expense data' }, { status: 400 });
     }
+    const data = parsed.data;
+    const amount = data.amount;
 
-    const amount = parseFloat(data.amount);
-    if (isNaN(amount) || amount <= 0) {
-      return NextResponse.json({
-        error: 'Please enter a valid amount greater than 0'
-      }, { status: 400 });
-    }
+    const existing = await prisma.expense.findFirst({
+      where: { id: data.id, userId: user.id },
+    });
 
-    const category = data.category;
-    const now = new Date().toISOString();
-
-    const result = await sql`
-      UPDATE expenses SET
-        description = ${data.description.trim()},
-        amount = ${amount},
-        currency = ${data.currency || 'USD'},
-        category = ${category},
-        subcategory = ${data.subcategory || null},
-        date = ${data.date},
-        vendor = ${data.vendor?.trim() || null},
-        notes = ${data.notes?.trim() || null},
-        isrecurring = ${data.isRecurring ?? false},
-        recurringfrequency = ${data.recurringFrequency || null},
-        aicategorized = ${data.aiCategorized ?? false},
-        updatedat = ${now}
-      WHERE id = ${data.id} AND userid = ${user.id}
-      RETURNING *
-    `;
-
-    if (result.length === 0) {
+    if (!existing) {
       return NextResponse.json({ error: 'Expense not found or unauthorized' }, { status: 404 });
     }
 
+    const now = new Date().toISOString();
+    const updated = await prisma.expense.update({
+      where: { id: data.id },
+      data: {
+        description: data.description,
+        amount,
+        currency: data.currency || 'USD',
+        category: data.category ?? existing.category,
+        subcategory: data.subcategory !== undefined ? (data.subcategory || null) : existing.subcategory,
+        date: data.date ?? existing.date,
+        vendor: data.vendor !== undefined ? (data.vendor || null) : existing.vendor,
+        notes: data.notes !== undefined ? (data.notes || null) : existing.notes,
+        isRecurring: data.isRecurring ?? existing.isRecurring ?? false,
+        recurringFrequency: data.recurringFrequency !== undefined ? (data.recurringFrequency || null) : existing.recurringFrequency,
+        aiCategorized: data.aiCategorized ?? existing.aiCategorized ?? false,
+        updatedAt: now,
+      },
+    });
+
     return NextResponse.json({
       success: true,
-      expense: transformExpense(result[0]),
-      message: 'Expense updated successfully'
+      expense: transformExpense(updated),
+      message: 'Expense updated successfully',
     });
   } catch (error) {
     console.error('Update expense error:', error);
-    return NextResponse.json({
-      error: 'Failed to update expense',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to update expense' },
+      { status: 500 }
+    );
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function DELETEHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -231,48 +279,28 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Expense ID is required' }, { status: 400 });
     }
 
-    const result = await sql`
-      DELETE FROM expenses
-      WHERE id = ${id} AND userid = ${user.id}
-      RETURNING *
-    `;
+    const deleted = await prisma.expense.deleteMany({
+      where: { id, userId: user.id },
+    });
 
-    if (result.length === 0) {
+    if (deleted.count === 0) {
       return NextResponse.json({ error: 'Expense not found or unauthorized' }, { status: 404 });
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Expense deleted successfully'
+      message: 'Expense deleted successfully',
     });
   } catch (error) {
     console.error('Delete expense error:', error);
-    return NextResponse.json({
-      error: 'Failed to delete expense',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to delete expense' },
+      { status: 500 }
+    );
   }
 }
 
-function transformExpense(data: any): any {
-  if (!data) return null;
-  return {
-    id: data.id,
-    userId: data.userid,
-    description: data.description,
-    amount: parseFloat(data.amount || 0),
-    date: data.date,
-    category: data.category,
-    subcategory: data.subcategory,
-    vendor: data.vendor,
-    paymentMethod: data.paymentmethod,
-    receiptUrl: data.receipturl,
-    notes: data.notes,
-    isRecurring: data.isrecurring,
-    recurringFrequency: data.recurringfrequency,
-    aiCategorized: data.aicategorized,
-    currency: data.currency || 'USD',
-    createdAt: data.createdat,
-    updatedAt: data.updatedat,
-  };
-}
+export const GET=withWorkspaceAccess(GETHandler);
+export const POST=withWorkspaceAccess(POSTHandler);
+export const PUT=withWorkspaceAccess(PUTHandler);
+export const DELETE=withWorkspaceAccess(DELETEHandler);

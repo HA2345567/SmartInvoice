@@ -1,112 +1,33 @@
-// Razorpay integration for payment links and status tracking
-export interface PaymentLinkData {
-  amount: number;
-  currency: string;
-  description: string;
-  customer: {
-    name: string;
-    email: string;
-  };
-  notify: {
-    sms: boolean;
-    email: boolean;
-  };
-  reminder_enable: boolean;
-  callback_url?: string;
-  callback_method?: string;
+import {createHmac,timingSafeEqual} from 'crypto';
+import {toMinorUnits} from './money';
+export class PaymentConfigurationError extends Error {}
+export type PaymentLinkData={amount:number;currency:string;description:string;reference_id:string;customer:{name:string;email:string};notify:{sms:boolean;email:boolean};reminder_enable:boolean;accept_partial:boolean};
+export type PaymentStatus={id:string;status:string;amount:number;amount_paid:number;currency:string;reference_id:string;short_url:string;created_at:number};
+export function currencyCode(value:string){return ({'$':'USD','₹':'INR','€':'EUR','£':'GBP'} as Record<string,string>)[value]||value.toUpperCase();}
+export function verifyPaymentSignature(raw:string,signature:string,secret:string):boolean{
+ if(!secret||!/^[a-f0-9]{64}$/i.test(signature))return false;
+ const expected=createHmac('sha256',secret).update(raw).digest();
+ return timingSafeEqual(new Uint8Array(expected),new Uint8Array(Buffer.from(signature,'hex')));
 }
-
-export interface PaymentStatus {
-  id: string;
-  status: 'created' | 'partially_paid' | 'paid' | 'cancelled';
-  amount: number;
-  amount_paid: number;
-  created_at: number;
-  paid_at?: number;
-}
-
-export interface Invoice {
-  id: string;
-  invoiceNumber: string;
-  amount: number;
-  clientName: string;
-  clientEmail: string;
-  clientCurrency: string;
-}
-
 export class PaymentService {
-  private apiKey: string;
-  private apiSecret: string;
-  private baseUrl: string;
-
-  constructor(apiKey?: string, apiSecret?: string) {
-    this.apiKey = apiKey || process.env.RAZORPAY_KEY_ID || '';
-    this.apiSecret = apiSecret || process.env.RAZORPAY_KEY_SECRET || '';
-    this.baseUrl = 'https://api.razorpay.com/v1';
-  }
-
-  async createPaymentLink(data: PaymentLinkData): Promise<string | null> {
-    try {
-      // In a real implementation, you would make an API call to Razorpay
-      // For demo purposes, we'll return a mock payment link
-      const mockPaymentLink = `https://rzp.io/l/${Math.random().toString(36).substr(2, 9)}`;
-      return mockPaymentLink;
-    } catch (error) {
-      console.error('Failed to create payment link:', error);
-      return null;
-    }
-  }
-
-  async createPaymentLinkForInvoice(invoice: Invoice): Promise<string | null> {
-    const paymentData = PaymentService.generatePaymentLink(invoice);
-    return this.createPaymentLink(paymentData);
-  }
-
-  async getPaymentStatus(paymentLinkId: string): Promise<PaymentStatus | null> {
-    try {
-      // In a real implementation, you would make an API call to Razorpay
-      // For demo purposes, we'll return mock status
-      return {
-        id: paymentLinkId,
-        status: 'created',
-        amount: 50000, // Amount in paise
-        amount_paid: 0,
-        created_at: Date.now(),
-      };
-    } catch (error) {
-      console.error('Failed to get payment status:', error);
-      return null;
-    }
-  }
-
-  async handleWebhook(payload: any, signature: string): Promise<boolean> {
-    try {
-      // In a real implementation, you would verify the webhook signature
-      // and process the payment status update
-      console.log('Webhook received:', payload);
-      return true;
-    } catch (error) {
-      console.error('Webhook processing failed:', error);
-      return false;
-    }
-  }
-
-  static generatePaymentLink(invoiceData: any): PaymentLinkData {
-    return {
-      amount: Math.round(invoiceData.amount * 100), // Convert to paise
-      currency: 'INR',
-      description: `Payment for Invoice ${invoiceData.invoiceNumber}`,
-      customer: {
-        name: invoiceData.clientName,
-        email: invoiceData.clientEmail,
-      },
-      notify: {
-        sms: true,
-        email: true,
-      },
-      reminder_enable: true,
-      callback_url: `${process.env.NEXT_PUBLIC_APP_URL}/api/payment/callback`,
-      callback_method: 'get',
-    };
-  }
+ constructor(private apiKey=process.env.RAZORPAY_KEY_ID||'',private apiSecret=process.env.RAZORPAY_KEY_SECRET||''){}
+ private async request(path:string,body?:unknown):Promise<PaymentStatus>{
+  if(!this.apiKey||!this.apiSecret)throw new PaymentConfigurationError('Payment provider is not configured');
+  const response=await fetch(`https://api.razorpay.com/v1/payment_links${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${this.apiKey}:${this.apiSecret}`).toString('base64')}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000),cache:'no-store'});
+  if(!response.ok)throw new Error('Payment provider request failed');
+  const result=await response.json();if(typeof result.id!=='string'||typeof result.status!=='string')throw new Error('Invalid payment provider response');return result;
+ }
+ async createPaymentLink(data:PaymentLinkData){
+  const result=await this.request('',data);
+  let url:URL;try{url=new URL(result.short_url);}catch{throw new Error('Invalid payment provider response');}
+  if(!/^plink_[a-zA-Z0-9]+$/.test(result.id)||result.status!=='created'||result.reference_id!==data.reference_id||result.amount!==data.amount||result.currency!==data.currency||result.amount_paid!==0||url.protocol!=='https:'||url.username||url.password)throw new Error('Payment provider response does not match invoice');
+  return result;
+ }
+ async createPaymentLinkForInvoice(invoice:any){return this.createPaymentLink(PaymentService.generatePaymentLink(invoice));}
+ async getPaymentStatus(id:string){if(!/^plink_[a-zA-Z0-9]+$/.test(id))throw new Error('Invalid payment link ID');return this.request(`/${encodeURIComponent(id)}`);}
+ static generatePaymentLink(invoice:any):PaymentLinkData{
+  const currency=currencyCode(invoice.clientCurrency||'USD'),amount=toMinorUnits(Number(invoice.amount),currency);
+  if(!/^[A-Z]{3}$/.test(currency)||!Number.isSafeInteger(amount)||amount<=0)throw new RangeError('Invoice amount or currency is invalid');
+  return {amount,currency,description:`Invoice ${invoice.invoiceNumber}`,reference_id:invoice.id,customer:{name:invoice.clientName,email:invoice.clientEmail},notify:{sms:false,email:false},reminder_enable:false,accept_partial:false};
+ }
 }

@@ -1,0 +1,120 @@
+import dotenv from 'dotenv';
+dotenv.config({path:'.env.local'});dotenv.config();
+import {PrismaClient} from '@prisma/client';
+import puppeteer,{type Page} from 'puppeteer';
+import jwt from 'jsonwebtoken';
+import {randomUUID} from 'crypto';
+import assert from 'node:assert/strict';
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
+
+const db=new PrismaClient({log:[]}),ids=[randomUUID(),randomUUID()],base=process.env.SMOKE_BASE_URL||'http://localhost:3001';
+let checks=0,phase='setup';
+let smokePages:Page[]=[];
+const check=(actual:unknown,expected:unknown)=>{assert.deepEqual(actual,expected);checks++;};
+const ownerLogo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3S8AAAAASUVORK5CYII=';
+async function button(page:Page,text:string){
+ if(text==='Create invitation'){
+  await page.waitForFunction(()=>{const form=document.querySelector('input[placeholder="teammate@company.com"]')?.closest('form');const submit=form?.querySelector<HTMLButtonElement>('button[type="submit"]');if(!submit||submit.disabled)return false;submit.dataset.smokeInviteSubmit='true';return true;});
+  await page.click('button[data-smoke-invite-submit="true"]');
+  return;
+ }
+ const found=await page.evaluate(value=>{const item=Array.from(document.querySelectorAll('button')).find(node=>node.textContent?.trim()===value);if(item){item.click();return true;}return false;},text);assert.equal(found,true);
+}
+async function fill(page:Page,selector:string,value:string){await page.waitForSelector(selector);await page.click(selector,{clickCount:3});await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.type(selector,value);}
+async function main(){
+ const executablePath=process.env.CHROMIUM_EXECUTABLE_PATH||['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
+ const browser=await puppeteer.launch({headless:true,...(executablePath?{executablePath}:{})});
+ try{
+  for(const [index,id] of ids.map((id,index)=>[index,id] as const))await db.user.create({data:{id,email:`team-ui-${id}@example.invalid`,name:index===0?'UI Owner':'UI Viewer',company:index===0?'UI Owner Company':'UI Viewer Company',password:'not-a-login-hash'}});
+  await db.workspaceRecord.create({data:{userId:ids[0],kind:'preferences',id:'branding',data:{values:{Logo:ownerLogo}}}});
+  const tokens=ids.map(userId=>jwt.sign({userId},process.env.JWT_SECRET!,{algorithm:'HS256',expiresIn:'10m'}));
+  const contexts=await Promise.all([browser.createBrowserContext(),browser.createBrowserContext()]);
+  const pages=await Promise.all(contexts.map(context=>context.newPage()));
+  smokePages=pages;
+  for(const [index,page] of pages.map((page,index)=>[index,page] as const)){page.setDefaultTimeout(90000);page.setDefaultNavigationTimeout(120000);await page.setViewport({width:1075,height:850});await page.setCookie({name:'auth-token',value:tokens[index],url:base,httpOnly:true,sameSite:'Lax'});}
+  const [owner,viewer]=pages;
+  mkdirSync('artifacts/backend/team-ui',{recursive:true});
+  phase='malformed timer requests';
+  await owner.goto(base+'/dashboard/create',{waitUntil:'domcontentloaded'});
+  const timerStatuses=await owner.evaluate(async()=>{const statuses=[];for(const body of [null,[],{projectId:{}},{projectId:1},{projectId:'project',hourlyRate:true},{projectId:'project',taskId:{}}]){statuses.push((await fetch('/api/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).status);}return statuses;});
+  check(timerStatuses,[400,400,400,400,400,400]);
+  phase='owner team settings';
+  await owner.goto(base+'/dashboard/settings#team',{waitUntil:'networkidle2'});
+  await owner.waitForSelector('input[placeholder="teammate@company.com"]');
+  check(await owner.$eval('input[placeholder="teammate@company.com"]',node=>(node as HTMLInputElement).disabled),false);
+  await owner.type('input[placeholder="teammate@company.com"]',`team-ui-${ids[1]}@example.invalid`);
+  await owner.select('select[aria-label="Invitation role"]','viewer');
+  await button(owner,'Create invitation');
+  await owner.waitForSelector('input[aria-label="Private invitation link"]');
+  const invitationLink=await owner.$eval('input[aria-label="Private invitation link"]',node=>(node as HTMLInputElement).value);
+  const invite=new URL(invitationLink);check(invite.searchParams.get('token')?.length,64);check(invite.origin,new URL(base).origin);
+  phase='recipient token acceptance';
+  await viewer.goto(invitationLink,{waitUntil:'networkidle2'});
+  await viewer.waitForSelector('input[aria-label^="Invitation token for "]');
+  check(await viewer.$eval('input[aria-label^="Invitation token for "]',node=>(node as HTMLInputElement).value.length),64);
+  check(new URL(viewer.url()).searchParams.has('token'),false);
+  await button(viewer,'Accept invitation');
+  await viewer.waitForFunction(()=>{const select=document.querySelector<HTMLSelectElement>('select[aria-label="Active workspace"]');return Boolean(select?.selectedOptions[0]?.textContent?.includes('UI Owner Company'));});
+  await viewer.goto(base+'/dashboard/settings#team',{waitUntil:'networkidle2'});
+  await viewer.waitForFunction(()=>document.body.textContent?.includes('Members (2)'));
+  check(await viewer.evaluate(()=>Array.from(document.querySelectorAll('button')).some(node=>node.textContent?.trim()==='Create invitation')),false);
+  check(await viewer.evaluate(()=>document.querySelectorAll('select[aria-label^="Role for "]').length),0);
+  phase='shared seller defaults';
+  await viewer.goto(base+'/dashboard/create',{waitUntil:'networkidle2'});
+  await viewer.waitForFunction(()=>Array.from(document.querySelectorAll<HTMLInputElement>('input[aria-label="Business name"]')).some(node=>node.value==='UI Owner Company'));
+  check(await viewer.$eval('input[aria-label="Business name"]',node=>(node as HTMLInputElement).value),'UI Owner Company');
+  await viewer.waitForFunction(expected=>Array.from(document.querySelectorAll<HTMLImageElement>('img[alt="Business logo"]')).some(node=>node.getAttribute('src')===expected),{},ownerLogo);
+  check(await viewer.evaluate(()=>Array.from(document.querySelectorAll('button')).filter(node=>['Save','Create'].includes(node.textContent?.trim()||'')).every(node=>node.disabled)),true);
+  check(await viewer.evaluate(()=>document.body.textContent?.includes('Viewer access:')),true);
+  await viewer.screenshot({path:'artifacts/backend/team-ui/viewer-invoice.png',fullPage:true});
+  phase='editor permission after role change';
+  const shared=await db.workspace.findUniqueOrThrow({where:{ownerId:ids[0]},select:{id:true}});
+  const roleStatus=await owner.evaluate(async({workspaceId,userId})=>{const response=await fetch(`/api/workspaces/${workspaceId}/members`);const data=await response.json();const member=data.members.find((entry:any)=>entry.userId===userId);if(!member)return 404;return (await fetch(`/api/workspaces/${workspaceId}/members/${member.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'editor'})})).status;},{workspaceId:shared.id,userId:ids[1]});
+  check(roleStatus,200);
+  await viewer.reload({waitUntil:'networkidle2'});
+  await viewer.waitForFunction(()=>{const save=Array.from(document.querySelectorAll('button')).find(node=>node.textContent?.trim()==='Save');return save&&!save.disabled&&!document.body.textContent?.includes('Viewer access:');});
+  check(await viewer.evaluate(()=>document.querySelector<HTMLButtonElement>('button[aria-label="Send invoice"]')?.disabled),false);
+  await viewer.screenshot({path:'artifacts/backend/team-ui/editor-invoice.png',fullPage:true});
+  phase='editor invoice save, reload and PDF export';
+  await viewer.click('button[aria-label="Invoice templates"]');
+  await viewer.waitForSelector('.invoice-design-choice');
+  const selectedDesign=await viewer.evaluate(()=>{const choice=Array.from(document.querySelectorAll('.invoice-design-choice')).find(node=>node.textContent?.includes('Floral'));if(!choice)return false;(choice as HTMLButtonElement).click();return true;});
+  check(selectedDesign,true);
+  await viewer.click('button[aria-label="Close invoice panel"]');
+  const customerEmail=`ui-invoice-${ids[1]}@example.invalid`;
+  await fill(viewer,'input[aria-label="Client name"]','Workspace E2E Customer');
+  await fill(viewer,'input[aria-label="Client email"]',customerEmail);
+  await fill(viewer,'[aria-label="Item 1 description"]','End-to-end consulting');
+  await fill(viewer,'[aria-label="Item 1 quantity"]','2');
+  await fill(viewer,'[aria-label="Item 1 price"]','125');
+  await button(viewer,'Save');
+  await viewer.waitForFunction(()=>window.location.pathname==='/dashboard/invoices',{timeout:90000});
+  const saved=await db.invoice.findFirstOrThrow({where:{userId:ids[0],clientEmail:customerEmail},select:{id:true,invoiceNumber:true,status:true,amount:true,metadata:true}});
+  const savedMeta=(saved.metadata&&typeof saved.metadata==='object'&&!Array.isArray(saved.metadata)?saved.metadata:{}) as Record<string,unknown>;
+  check(saved.status,'draft');check(Number(saved.amount),250);check(savedMeta.documentTemplate,'floral');check(savedMeta.companyName,'UI Owner Company');
+  await viewer.goto(base+`/dashboard/create?edit=${encodeURIComponent(saved.id)}`,{waitUntil:'networkidle2'});
+  await viewer.waitForFunction(()=>document.querySelector('[data-invoice-paper]')?.getAttribute('data-template')==='floral');
+  const savedClient=await viewer.$eval('input[aria-label="Client name"]',node=>(node as HTMLInputElement).value);
+  check(savedClient,'Workspace E2E Customer');
+  const pdf=await viewer.evaluate(async(id)=>{const response=await fetch(`/api/invoices/${encodeURIComponent(id)}/pdf`);const body=new Uint8Array(await response.arrayBuffer());return {status:response.status,type:response.headers.get('content-type'),header:Array.from(body.slice(0,5))};},saved.id);
+  check(pdf.status,200);check(pdf.type,'application/pdf');check(pdf.header,[37,80,68,70,45]);
+  writeFileSync('artifacts/backend/team-ui/invoice-flow.json',JSON.stringify({invoiceNumber:saved.invoiceNumber,design:savedMeta.documentTemplate,amount:Number(saved.amount),pdfHeader:pdf.header},null,2));
+  phase='personal workspace switch';
+  const own=await db.workspace.findUniqueOrThrow({where:{ownerId:ids[1]},select:{id:true}});
+  await viewer.select('select[aria-label="Active workspace"]',own.id);
+  await viewer.waitForFunction(()=>window.location.pathname==='/dashboard');
+  await viewer.goto(base+'/dashboard/create',{waitUntil:'networkidle2'});
+  await viewer.waitForFunction(()=>Array.from(document.querySelectorAll<HTMLInputElement>('input[aria-label="Business name"]')).some(node=>node.value==='UI Viewer Company'));
+  check(await viewer.$eval('input[aria-label="Business name"]',node=>(node as HTMLInputElement).value),'UI Viewer Company');
+  check(await viewer.evaluate(()=>document.body.textContent?.includes('Viewer access:')),false);
+  phase='mobile header';
+  await viewer.setViewport({width:375,height:812});
+  await viewer.goto(base+'/dashboard/settings#team',{waitUntil:'networkidle2'});
+  await viewer.waitForSelector('input[placeholder="teammate@company.com"]');
+  check(await viewer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await viewer.screenshot({path:'artifacts/backend/team-ui/mobile-personal-team.png',fullPage:true});
+  writeFileSync('artifacts/backend/team-ui/result.json',JSON.stringify({passed:true,checks,base,outbound:'No email or payment sent',scope:'Owner invitation, viewer acceptance/permissions/defaults, personal switch, mobile width'},null,2));
+  console.log(JSON.stringify({passed:true,checks,flow:'owner invitation + explicit token acceptance + viewer permissions + owner seller/logo + workspace switch + mobile width',outbound:'No email or payment sent'}));
+ }catch(error){mkdirSync('artifacts/backend/team-ui',{recursive:true});for(let index=0;index<smokePages.length;index++){const page=smokePages[index];await page.screenshot({path:`artifacts/backend/team-ui/failure-${index}.png`,fullPage:true}).catch(()=>{});writeFileSync(`artifacts/backend/team-ui/failure-${index}.txt`,await page.evaluate(()=>document.body?.innerText||'').catch(()=>''));}writeFileSync('artifacts/backend/team-ui/result.json',JSON.stringify({passed:false,checks,phase,error:error instanceof Error?error.message:'Failure'},null,2));throw error;}finally{await browser.close();await db.user.deleteMany({where:{id:{in:ids}}});await db.$disconnect();}
+}
+main().catch(error=>{console.error(JSON.stringify({passed:false,phase,error:error instanceof Error?`${error.name}: ${error.message}`:'UI verification failure'}));process.exitCode=1;});

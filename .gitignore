@@ -9,9 +9,16 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
+
+# audit & verification artifacts
+/artifacts/
 
 # next.js
 /.next/
+/.next-backend-verify/
+/.next-verify-final/
 /out/
 /create-env.js
 # production

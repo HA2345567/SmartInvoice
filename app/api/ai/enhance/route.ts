@@ -1,34 +1,51 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { AuthService } from '@/lib/auth';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
-import { enhanceText, resolveEffectiveModel, resolveEffectiveBaseUrl } from '@/lib/gemini';
+import { enhanceText, resolveUserAIConfig, sanitizeAIError } from '@/lib/gemini';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
     try {
-        const user = await AuthService.getUserFromRequest(request);
+        const user = await getAuthUser(request);
         if (!user) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
+        const rl = checkRateLimit(`ai:enhance:${user.id}`, 30, 60 * 1000);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { error: 'Rate limit exceeded. Please wait before trying again.' },
+                { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+            );
+        }
+
         const body = await request.json().catch(() => ({}));
-        const { text, mode, provider, apiKey, model, baseUrl } = body || {};
+        const { text, mode, field, provider, apiKey, model, baseUrl } = body || {};
 
-        // Fallback to database user profile if not on user object directly
-        const dbProfile = (!user.aiApiKey && user.id) ? await DatabaseService.getUserById(user.id) : null;
+        // Prevent SSRF key exfiltration: custom baseUrl override requires an explicit apiKey in the same request
+        if (baseUrl && !apiKey) {
+            return NextResponse.json({
+                error: 'Providing a custom baseUrl override requires supplying apiKey in the same request.'
+            }, { status: 400 });
+        }
 
-        const effectiveProvider = provider || user.aiProvider || dbProfile?.aiProvider || 'gemini';
-        const effectiveKey = apiKey || user.aiApiKey || dbProfile?.aiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.ANTHROPIC_API_KEY || '';
-        const rawModel = model || user.aiModel || dbProfile?.aiModel || '';
-        const rawBaseUrl = baseUrl || user.aiBaseUrl || dbProfile?.aiBaseUrl || '';
+        const { prisma } = await import('@/lib/prisma');
+        const dbProfile = user.actorId
+            ? await prisma.user.findUnique({
+                where: { id: user.actorId },
+                select: { company: true, currency: true, aiProvider: true, aiApiKey: true, aiModel: true, aiBaseUrl: true },
+            })
+            : null;
 
-        const aiConfig = {
-            provider: effectiveProvider,
-            apiKey: effectiveKey,
-            model: resolveEffectiveModel(effectiveProvider, rawModel),
-            baseUrl: resolveEffectiveBaseUrl(effectiveProvider, rawBaseUrl)
-        };
+        let aiConfig;
+        try {
+            aiConfig = resolveUserAIConfig(user, dbProfile, { provider, apiKey, model, baseUrl });
+        } catch (cfgErr: any) {
+            return NextResponse.json({ error: cfgErr?.message || 'Invalid AI configuration' }, { status: 400 });
+        }
 
         if (!aiConfig.apiKey) {
             return NextResponse.json({
@@ -39,16 +56,27 @@ export async function POST(request: NextRequest) {
         const textToEnhance = text || 'Thank you for your business!';
         const modeToUse = mode || 'formal';
 
-        const enhancedText = await enhanceText(aiConfig, textToEnhance, modeToUse);
+        const enhancedText = await enhanceText(
+            aiConfig,
+            textToEnhance,
+            modeToUse,
+            {
+                companyName: dbProfile?.company || user.company || user.name || 'SmartInvoice Account',
+                currency: dbProfile?.currency || 'USD',
+            },
+            field
+        );
 
         return NextResponse.json({ enhancedText });
 
     } catch (error: any) {
-        console.error('Enhance text error:', error?.response?.data || error);
-        const detailMsg = error.response?.data?.error?.message || error.message || String(error);
+        const safeMsg = sanitizeAIError(error);
+        console.error('Enhance text error:', safeMsg);
         return NextResponse.json({
             error: 'AI Connection Failed',
-            details: detailMsg
+            details: safeMsg
         }, { status: 500 });
     }
 }
+
+export const POST=withWorkspaceAccess(POSTHandler);

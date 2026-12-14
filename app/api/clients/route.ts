@@ -1,11 +1,12 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth-helpers';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
@@ -24,14 +25,17 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json();
+    const data = await request.json().catch(() => null);
+    if (!data || typeof data !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
 
     // Validate required fields
     if (!data.name || !data.email) {
@@ -48,11 +52,9 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Check if client with this email already exists
-    const existingClients = await DatabaseService.getClients(user.id);
-    const existing = existingClients.find(c => c.email.toLowerCase() === data.email.toLowerCase().trim());
-
-    if (existing) {
+    // Check if client with this email already exists (indexed single-row lookup)
+    const exists = await DatabaseService.clientEmailExists(user.id, data.email);
+    if (exists) {
       return NextResponse.json({
         error: 'A client with this email already exists'
       }, { status: 409 });
@@ -76,7 +78,9 @@ export async function POST(request: NextRequest) {
     console.error('Create client error:', error);
     return NextResponse.json({
       error: 'Failed to create client',
-      details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 });
   }
 }
+
+export const GET=withWorkspaceAccess(GETHandler);
+export const POST=withWorkspaceAccess(POSTHandler);
