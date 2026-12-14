@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+export const dynamic='force-dynamic';
 import { getAuthUser } from '@/lib/auth-helpers';
 
 export async function GET(request: NextRequest) {
@@ -8,10 +9,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    return NextResponse.json({ user, token });
+    return NextResponse.json({ user });
   } catch (error) {
     console.error('Auth check error:', error);
     return NextResponse.json(

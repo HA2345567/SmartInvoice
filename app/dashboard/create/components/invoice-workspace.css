@@ -300,12 +300,19 @@
 .invoice-adjustment-field > small {width:100%;font-size:10px;opacity:.65;}
 .dashboard-dark [data-invoice-paper] .invoice-total-due {margin-top:14px;padding-top:14px;border-top:1px solid #cbd5e1;font-size:14px;}
 .invoice-total-due > :last-child {font-size:24px;letter-spacing:-.04em;}
-.invoice-signature-section {width:min(100%,280px);margin:22px 0 0 auto;break-inside:avoid;color:var(--invoice-ink,#334155);text-align:right;}
-.invoice-signature-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;letter-spacing:.04em;text-align:left;}
-.invoice-signature-label {display:block;margin:10px 0;}
-.dashboard-dark [data-invoice-paper] .invoice-signature-label input {width:100%;padding:8px 0;border-bottom:1px solid #cbd5e1!important;font-size:12px;text-align:left;}
-.invoice-signature-ink {padding:12px 4px 9px;font-family:'Segoe Script','Brush Script MT','Apple Chancery',cursive!important;font-size:32px;line-height:1.7;overflow-wrap:anywhere;}
-.invoice-signature-caption {margin:0;padding-top:8px;border-top:1px solid #cbd5e1;font-size:11px;}
+.invoice-signature-section {width:min(100%,296px);margin:24px 0 0 auto;break-inside:avoid;color:var(--invoice-ink,#1e293b);text-align:right;}
+.invoice-signature-card {padding:2px 0;}
+.invoice-signature-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.68;text-align:left;}
+.invoice-signature-heading button {display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;opacity:.7;transition:opacity .15s,background-color .15s;}
+.invoice-signature-heading button:hover {opacity:1;background:rgba(148,163,184,.15);}
+.invoice-signature-label {display:block;margin:8px 0 6px;}
+.dashboard-dark [data-invoice-paper] .invoice-signature-label input {width:100%;padding:7px 2px;border-bottom:1px solid rgba(148,163,184,.45)!important;font-size:12px;letter-spacing:.02em;text-align:left;}
+.invoice-signature-render {padding-top:6px;text-align:right;}
+.invoice-signature-ink {padding:8px 6px 2px;font-size:42px;font-weight:400;line-height:1.25;letter-spacing:.01em;transform:rotate(-1.5deg);transform-origin:right center;overflow-wrap:anywhere;}
+.invoice-signature-flourish {display:block;width:190px;height:10px;margin:0 0 6px auto;color:#b48a3e;}
+.invoice-signature-caption {display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin:0;padding-top:8px;border-top:1px solid rgba(148,163,184,.45);}
+.invoice-signature-caption strong {font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;}
+.invoice-signature-caption span {font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.6;}
 .design-signature {padding:0 36px;}
 .design-editorial > .design-signature {background:#242426;color:#f4f4f5;--invoice-ink:#f4f4f5;--design-secondary:#d0d0d6;display:flow-root;}
 .design-midnight .invoice-totals-editor,.design-midnight .invoice-signature-section {color:#f4f4f5;--invoice-ink:#f4f4f5;}

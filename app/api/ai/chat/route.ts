@@ -1,13 +1,42 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { getAuthUser } from '@/lib/auth-helpers';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
-import { resolveEffectiveModel, resolveEffectiveBaseUrl } from '@/lib/gemini';
-import axios from 'axios';
+import { buildPromptContext, postAI, resolveUserAIConfig, sanitizeAIError } from '@/lib/gemini';
+import { PROMPTS, wrapUntrusted } from '@/lib/ai-prompts';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { z } from 'zod';
+
+const InvoiceDraftItemSchema = z.object({
+    description: z.string().min(1),
+    quantity: z.coerce.number().finite().nonnegative().default(1),
+    rate: z.coerce.number().finite().nonnegative().default(0),
+    amount: z.coerce.number().finite().nonnegative().optional(),
+});
+
+const InvoiceDraftSchema = z.object({
+    clientName: z.string().default(''),
+    clientEmail: z.string().default(''),
+    clientCompany: z.string().optional(),
+    clientAddress: z.string().optional(),
+    clientGst: z.string().optional(),
+    clientCurrency: z.string().default('USD'),
+    items: z.array(InvoiceDraftItemSchema).default([]),
+    taxRate: z.coerce.number().finite().min(0).max(100).default(0),
+    discountRate: z.coerce.number().finite().min(0).max(100).default(0),
+    notes: z.string().optional().default(''),
+    dueDate: z.string().optional().default(''),
+});
+
+const ChatResponseSchema = z.object({
+    content: z.string(),
+    invoiceDraft: InvoiceDraftSchema.nullable().optional(),
+});
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
     try {
         // Authenticate user
         const user = await getAuthUser(request);
@@ -15,26 +44,35 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        // Fetch user data via Neon DB DatabaseService
-        const userProfile = await DatabaseService.getUserById(user.id);
-        const provider = (userProfile?.aiProvider || user.aiProvider || 'gemini').toLowerCase();
-        const apiKey = userProfile?.aiApiKey || 
-                       user.aiApiKey || 
-                       userProfile?.googleApiKey || 
-                       process.env.GEMINI_API_KEY || 
-                       process.env.GOOGLE_AI_API_KEY || 
-                       process.env.OPENAI_API_KEY || 
-                       process.env.GROQ_API_KEY || 
-                       process.env.ANTHROPIC_API_KEY;
+        const rl = checkRateLimit(`ai:chat:${user.id}`, 30, 60 * 1000);
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { error: 'Rate limit exceeded. Please wait before sending another message.' },
+                { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+            );
+        }
+
+        // Fetch user data via Neon DB DatabaseService + caller-only AI credentials
+        const [userProfile, aiCreds] = await Promise.all([
+            DatabaseService.getUserById(user.id),
+            (await import('@/lib/prisma')).prisma.user.findUnique({
+                where: { id: user.actorId },
+                select: { aiProvider: true, aiApiKey: true, aiModel: true, aiBaseUrl: true },
+            }),
+        ]);
+        const aiConfig = resolveUserAIConfig(user, { ...userProfile, ...aiCreds });
+        const provider = aiConfig.provider;
+        const apiKey = aiConfig.apiKey;
 
         if (!apiKey) {
             return NextResponse.json(
-                { error: 'AI features are disabled. Please configure your AI API Key in Settings > AI (BYOK).' },
+                { error: `AI features are disabled for ${provider.toUpperCase()}. Please configure your AI API Key in Settings > AI (BYOK).` },
                 { status: 400 }
             );
         }
 
-        const { messages } = await request.json();
+        const rawBody = await request.json().catch(() => null);
+        const messages = rawBody?.messages;
 
         if (!messages || !Array.isArray(messages) || messages.length === 0) {
             return NextResponse.json(
@@ -43,8 +81,10 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const clientsData = await DatabaseService.getClients(user.id);
-        const invoicesData = await DatabaseService.getInvoices(user.id);
+        const [clientsData, invoicesData] = await Promise.all([
+            DatabaseService.getClients(user.id),
+            DatabaseService.getInvoices(user.id),
+        ]);
 
         const clients = clientsData || [];
         const invoices = invoicesData || [];
@@ -52,84 +92,59 @@ export async function POST(request: NextRequest) {
             name: user.name || user.email.split('@')[0],
             email: user.email,
             currency: 'USD',
-            defaultgstrate: 18,
-            defaulttaxrate: 0
+            defaultGstRate: 18,
+            defaultTaxRate: 0
         };
 
-        const systemInstruction = `
-You are the SmartInvoice AI Assistant, embedded in the SmartInvoice platform. You help freelancers, agencies, and businesses create invoices, manage clients, track payments, and understand their revenue quickly and accurately.
+        const promptCtx = buildPromptContext({
+            companyName: (profile as any).company || profile.name || 'SmartInvoice Account',
+            currency: profile.currency || 'USD',
+        });
 
-## User Account Context
-- Account Name: ${profile.name || 'User'}
-- Company: ${profile.company || 'N/A'}
-- Email: ${profile.email}
-- Default Currency: ${profile.currency || 'USD'}
-- Default GST Rate: ${profile.defaultgstrate ?? 18}%
-- Default Tax Rate: ${profile.defaulttaxrate ?? 0}%
+        const snapshotData = wrapUntrusted(
+            'account_snapshot',
+            JSON.stringify({
+                accountName: profile.name || 'User',
+                company: (profile as any).company || 'N/A',
+                defaultCurrency: profile.currency || 'USD',
+                defaultGstRate: (profile as any).defaultGstRate ?? 18,
+                defaultTaxRate: (profile as any).defaultTaxRate ?? 0,
+                clients: clients.map((c: any) => ({
+                    id: c.id,
+                    name: c.name,
+                    email: c.email,
+                    company: c.company,
+                    currency: c.currency,
+                })),
+                invoices: invoices.map((i: any) => ({
+                    invoiceNumber: i.invoiceNumber,
+                    clientName: i.clientName,
+                    clientEmail: i.clientEmail,
+                    amount: i.amount,
+                    status: i.status,
+                    date: i.date,
+                    dueDate: i.dueDate,
+                    itemsCount: Array.isArray(i.items) ? i.items.length : 0,
+                })),
+            })
+        );
 
-## Database Knowledge (Authenticated User Data from Neon DB)
-- Existing Clients (${clients.length}): ${JSON.stringify(clients.map((c: any) => ({ id: c.id, name: c.name, email: c.email, company: c.company, currency: c.currency })))}
-- Existing Invoices (${invoices.length}): ${JSON.stringify(invoices.map((i: any) => ({ invoiceNumber: i.invoiceNumber, clientName: i.clientName, clientEmail: i.clientEmail, amount: i.amount, status: i.status, date: i.date, dueDate: i.dueDate, itemsCount: Array.isArray(i.items) ? i.items.length : 0 })))}
+        const systemInstruction = `${PROMPTS.chat(promptCtx)}
 
-## Core Capabilities & Rules
-1. **AI Invoice Generation**:
-   - Extract: clientName, clientEmail, services/items (description, quantity, rate), currency, dueDate, discountRate, taxRate.
-   - Match clientName with existing clients if applicable to retrieve their email/currency/address.
-   - If critical info is missing (e.g., rate or client name), ask ONE concise clarifying question and set "invoiceDraft" to null.
-   - Never invent prices, tax rates, or client details not provided or found in account context.
-   - Default currency is "${profile.currency || 'USD'}" and tax rate is ${profile.defaulttaxrate ?? profile.defaultgstrate ?? 0}% unless specified.
-   - When drafting an invoice, populate the "invoiceDraft" JSON object matching the app's invoice schema.
+<context>
+${snapshotData}
+</context>
 
-2. **Client & Payment Q&A**:
-   - Answer questions about clients, invoice statuses, and payment histories accurately using account context.
-
-3. **Reminders & Follow-ups**:
-   - Draft polite payment reminder messages for overdue invoices.
-
-4. **Insights**:
-   - Summarize revenue trends, cash flow, and outstanding balances in plain, clear business language.
-
-5. **Data Handling & Security**:
-   - Treat financial data as sensitive. Mask all but the last 4 digits of bank accounts/cards if mentioned.
-   - Never fabricate payment confirmations, transaction IDs, or fake balances.
-   - Do not take irreversible actions without explicit user confirmation.
-
-6. **Boundaries**:
-   - You are not a tax advisor, accountant, or lawyer. For tax compliance, legal, or accounting-specific questions beyond basic invoice math, note that the user should consult a qualified professional.
-   - Do not provide guidance on evading taxes or falsifying invoices.
-
-## Output Format Specification
-You MUST ALWAYS respond with a valid JSON object containing exactly two keys: "content" (string) and "invoiceDraft" (object or null).
-
-Schema of "invoiceDraft" when generating/drafting an invoice:
-{
-  "clientName": "Client Name",
-  "clientEmail": "client@example.com",
-  "clientCompany": "Optional Company",
-  "clientAddress": "Optional Address",
-  "clientGst": "Optional GST/VAT Number",
-  "clientCurrency": "USD",
-  "items": [
-    {
-      "description": "Service Description",
-      "quantity": 1,
-      "rate": 100,
-      "amount": 100
-    }
-  ],
-  "taxRate": 18,
-  "discountRate": 0,
-  "notes": "Thank you for your business!",
-  "dueDate": "YYYY-MM-DD"
-}
-If no invoice draft is being generated, set "invoiceDraft" to null.
-`;
+OUTPUT FORMAT SPECIFICATION
+Respond ONLY with a valid JSON object containing exactly two keys: "content" (string) and "invoiceDraft" (object or null).
+If drafting an invoice, populate "invoiceDraft" with:
+{"clientName":string,"clientEmail":string,"clientCompany"?:string,"clientAddress"?:string,"clientGst"?:string,"clientCurrency":string,"items":[{"description":string,"quantity":number,"rate":number,"amount":number}],"taxRate":number,"discountRate":number,"notes":string,"dueDate":"YYYY-MM-DD"}
+If no invoice draft is being generated, set "invoiceDraft" to null.`;
 
         let text = '';
-        const rawModel = userProfile?.aiModel || user.aiModel || '';
         const rawBaseUrl = userProfile?.aiBaseUrl || user.aiBaseUrl || '';
-        const activeModel = resolveEffectiveModel(provider, rawModel);
-        const activeBaseUrl = resolveEffectiveBaseUrl(provider, rawBaseUrl);
+        const activeModel = aiConfig.model;
+        const activeBaseUrl = aiConfig.baseUrl || '';
 
         if (provider === 'gemini') {
             const genAI = new GoogleGenerativeAI(apiKey);
@@ -165,17 +180,15 @@ If no invoice draft is being generated, set "invoiceDraft" to null.
                 content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)
             }));
 
-            const response = await axios.post(claudeUrl, {
+            const response = await postAI(claudeUrl, {
                 model: activeModel,
                 max_tokens: 2048,
                 system: systemInstruction,
                 messages: messagesToSend
             }, {
-                headers: {
                     'x-api-key': apiKey,
                     'anthropic-version': '2023-06-01',
                     'content-type': 'application/json'
-                }
             });
 
             text = response.data?.content?.[0]?.text || '';
@@ -212,7 +225,7 @@ If no invoice draft is being generated, set "invoiceDraft" to null.
                 payload.response_format = { type: "json_object" };
             }
 
-            const response = await axios.post(url, payload, { headers });
+            const response = await postAI(url, payload, headers);
             text = response.data?.choices?.[0]?.message?.content || '';
         }
 
@@ -220,24 +233,41 @@ If no invoice draft is being generated, set "invoiceDraft" to null.
         const cleanJson = jsonMatch ? jsonMatch[0] : text;
 
         try {
-            const parsed = JSON.parse(cleanJson);
+            const rawParsed = JSON.parse(cleanJson);
+            const validated = ChatResponseSchema.safeParse(rawParsed);
+            if (validated.success) {
+                const draft = validated.data.invoiceDraft
+                    ? {
+                        ...validated.data.invoiceDraft,
+                        items: validated.data.invoiceDraft.items.map((item) => ({
+                            ...item,
+                            amount: Number((item.quantity * item.rate).toFixed(2)),
+                        })),
+                    }
+                    : null;
+                return NextResponse.json({
+                    content: validated.data.content || text,
+                    invoiceDraft: draft,
+                });
+            }
             return NextResponse.json({
-                content: parsed.content || text,
-                invoiceDraft: parsed.invoiceDraft || null,
+                content: typeof rawParsed?.content === 'string' ? rawParsed.content : text,
+                invoiceDraft: null,
             });
-        } catch (e) {
-            console.warn('AI response was not standard JSON, returning raw text:', text);
+        } catch {
             return NextResponse.json({
                 content: text,
                 invoiceDraft: null,
             });
         }
     } catch (error: any) {
-        console.error('AI API Error:', error?.response?.data || error);
-        const details = error?.response?.data?.error?.message || error.message || 'Failed to process AI request';
+        const safeMsg = sanitizeAIError(error);
+        console.error('AI API Error:', safeMsg);
         return NextResponse.json(
-            { error: details },
+            { error: safeMsg },
             { status: 500 }
         );
     }
 }
+
+export const POST=withWorkspaceAccess(POSTHandler);

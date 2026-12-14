@@ -1,3 +1,5 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {getWorkspaceUser} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { DatabaseService } from '@/lib/database';
 import { AuthService } from '@/lib/auth';
@@ -5,12 +7,12 @@ import { AuthService } from '@/lib/auth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(
+async function GETHandler(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await AuthService.getUserFromRequest(request);
+    const user = await getWorkspaceUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -27,17 +29,20 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function PUTHandler(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await AuthService.getUserFromRequest(request);
+    const user = await getWorkspaceUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json();
+    const data = await request.json().catch(() => null);
+    if (!data || typeof data !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
     
     // Validate required fields
     if (!data.name || !data.email) {
@@ -62,12 +67,7 @@ export async function PUT(
 
     // Check if email is being changed and if it conflicts with another client
     if (data.email.toLowerCase() !== existingClient.email.toLowerCase()) {
-      const allClients = await DatabaseService.getClients(user.id);
-      const emailExists = allClients.some(client => 
-        client.id !== params.id && 
-        client.email.toLowerCase() === data.email.toLowerCase()
-      );
-
+      const emailExists = await DatabaseService.clientEmailExists(user.id, data.email, params.id);
       if (emailExists) {
         return NextResponse.json({ 
           error: 'A client with this email already exists' 
@@ -104,12 +104,12 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function DELETEHandler(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await AuthService.getUserFromRequest(request);
+    const user = await getWorkspaceUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -139,3 +139,6 @@ export async function DELETE(
     }, { status: 500 });
   }
 }
+export const GET=withWorkspaceAccess(GETHandler);
+export const PUT=withWorkspaceAccess(PUTHandler);
+export const DELETE=withWorkspaceAccess(DELETEHandler);

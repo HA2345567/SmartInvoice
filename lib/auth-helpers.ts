@@ -4,7 +4,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { AuthService } from './auth';
+import { AuthService,AuthBackendUnavailableError } from './auth';
 import { DatabaseService } from './database';
 
 // Helper to extract JWT token from request header or cookies
@@ -12,7 +12,7 @@ export function getAuthToken(request: NextRequest): string | null {
   const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
   if (authHeader?.startsWith('Bearer ')) {
     const candidate = authHeader.substring(7).trim();
-    if (candidate && candidate !== 'null' && candidate !== 'undefined') {
+    if (candidate && candidate !== 'null' && candidate !== 'undefined' && candidate !== 'cookie-session') {
       return candidate;
     }
   }
@@ -24,17 +24,6 @@ export function getAuthToken(request: NextRequest): string | null {
 
   return token || null;
 }
-
-export const DEFAULT_DEMO_USER = {
-  id: '00000000-0000-0000-0000-000000000000',
-  email: 'demo@smartinvoice.app',
-  name: 'Demo User',
-  company: 'SmartInvoice Inc',
-  companyAddress: '123 Business Way, Suite 100',
-  companyGST: 'GST123456789',
-  companyPhone: '+1 (555) 019-2834',
-  companyWebsite: 'https://smartinvoice.app',
-};
 
 // Get user from request - either from Authorization header or cookies
 export async function getAuthUser(request: NextRequest): Promise<{
@@ -50,6 +39,7 @@ export async function getAuthUser(request: NextRequest): Promise<{
   aiApiKey?: string;
   aiModel?: string;
   aiBaseUrl?: string;
+  hasAiApiKey?: boolean;
 } | null> {
   try {
     const token = getAuthToken(request);
@@ -75,37 +65,13 @@ export async function getAuthUser(request: NextRequest): Promise<{
       companyPhone: user.companyPhone,
       companyWebsite: user.companyWebsite,
       aiProvider: user.aiProvider,
-      aiApiKey: user.aiApiKey,
       aiModel: user.aiModel,
       aiBaseUrl: user.aiBaseUrl,
+      hasAiApiKey: Boolean(user.aiApiKey),
     };
   } catch (error) {
+    if(error instanceof AuthBackendUnavailableError)throw error;
     console.error('Auth error:', error);
     return null;
   }
-}
-
-// Helper for guest-friendly endpoints (e.g. create invoice) that fall back to demo user if not logged in
-export async function getAuthUserOrGuest(request: NextRequest): Promise<{
-  id: string;
-  email: string;
-  name?: string;
-  company?: string;
-  companyAddress?: string;
-  companyGST?: string;
-  companyPhone?: string;
-  companyWebsite?: string;
-}> {
-  const user = await getAuthUser(request);
-  return user || DEFAULT_DEMO_USER;
-}
-
-// Legacy compatibility helper for user database client
-export async function getUserClient(request: NextRequest) {
-  const user = await getAuthUser(request);
-  return { user, supabase: null };
-}
-
-export function getSupabaseClient(authToken?: string) {
-  return null;
 }

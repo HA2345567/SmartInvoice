@@ -1,11 +1,12 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth-helpers';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
@@ -15,8 +16,8 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Get all invoices for analytics from Neon DB
-    const invoices = await DatabaseService.getInvoices(user.id);
+    // Get lean invoice summary from Neon DB (omits heavy JSON columns)
+    const invoices = await DatabaseService.getInvoicesSummary(user.id);
 
     // Calculate core analytics with strict type/case handling & type exclusions
     const paidInvoicesList = invoices.filter((inv: any) => {
@@ -371,3 +372,5 @@ function analyzeOverdue(invoices: any[]): {
 
   return { total, amount, byClient, avgDaysOverdue };
 }
+
+export const GET=withWorkspaceAccess(GETHandler);

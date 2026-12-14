@@ -1,123 +1,40 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { DatabaseService } from '@/lib/database';
-import { AuthService } from '@/lib/auth';
-import { ReminderService } from '@/lib/reminder-service';
-import { EmailService } from '@/lib/email-service';
-
-export async function POST(request: NextRequest) {
-  try {
-    const user = await AuthService.getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const { invoiceIds, sendEmail = true } = await request.json();
-
-    if (!invoiceIds || !Array.isArray(invoiceIds)) {
-      return NextResponse.json({ 
-        error: 'Invoice IDs array is required' 
-      }, { status: 400 });
-    }
-
-    const results = [];
-    const today = new Date().toISOString().split('T')[0];
-
-    for (const invoiceId of invoiceIds) {
-      try {
-        const invoice = await DatabaseService.getInvoiceById(user.id, invoiceId);
-        if (!invoice) {
-          results.push({
-            invoiceId,
-            success: false,
-            error: 'Invoice not found'
-          });
-          continue;
-        }
-
-        // Calculate days overdue
-        const dueDate = new Date(invoice.dueDate);
-        const todayDate = new Date();
-        const daysOverdueRaw = Math.ceil((todayDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-        const daysOverdue = daysOverdueRaw > 0 ? daysOverdueRaw : (invoice.status === 'overdue' ? 1 : 0);
-
-        // Generate reminder message
-        const reminderInfo = ReminderService.generateReminderMessage({
-          id: invoice.id,
-          invoiceNumber: invoice.invoiceNumber,
-          clientName: invoice.clientName,
-          clientEmail: invoice.clientEmail,
-          amount: invoice.amount,
-          dueDate: invoice.dueDate,
-          daysOverdue,
-          remindersSent: invoice.remindersSent || 0
-        });
-
-        let emailSent = false;
-
-        // Send email if configured and requested
-        if (sendEmail && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-          try {
-            const emailService = new EmailService();
-            emailSent = await emailService.sendEmail({
-              to: invoice.clientEmail,
-              subject: reminderInfo.subject,
-              html: EmailService.generatePaymentReminderEmail(
-                invoice.clientName,
-                invoice.invoiceNumber,
-                invoice.clientCurrency,
-                invoice.amount,
-                invoice.dueDate,
-                invoice.paymentLink || ''
-              ),
-            });
-          } catch (emailError) {
-            console.error('Email sending error:', emailError);
-          }
-        }
-
-        // Update invoice with reminder info
-        const updatedInvoice = await DatabaseService.updateInvoice(user.id, invoiceId, {
-          remindersSent: (invoice.remindersSent || 0) + 1,
-          lastReminderSent: today,
-          status: 'overdue' // Ensure status is overdue
-        });
-
-        results.push({
-          invoiceId,
-          success: true,
-          emailSent,
-          reminderCount: (invoice.remindersSent || 0) + 1,
-          urgency: reminderInfo.urgency
-        });
-
-      } catch (error) {
-        results.push({
-          invoiceId,
-          success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
-    }
-
-    const successCount = results.filter(r => r.success).length;
-    const emailCount = results.filter(r => r.success && r.emailSent).length;
-
-    return NextResponse.json({
-      success: true,
-      results,
-      summary: {
-        total: invoiceIds.length,
-        successful: successCount,
-        emailsSent: emailCount,
-        failed: invoiceIds.length - successCount
-      }
-    });
-
-  } catch (error) {
-    console.error('Send reminders error:', error);
-    return NextResponse.json({ 
-      error: 'Failed to send reminders',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
-  }
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {getWorkspaceUser} from '@/lib/workspace-access';
+import {NextRequest,NextResponse} from 'next/server';
+import {z} from 'zod';
+import {AuthService} from '@/lib/auth';
+import {prisma} from '@/lib/prisma';
+import {ReminderService} from '@/lib/reminder-service';
+import {EmailService} from '@/lib/email-service';
+import {processScheduledReminder} from '@/lib/scheduled-reminders';
+import {checkRateLimit} from '@/lib/rate-limit';
+const schema=z.object({invoiceIds:z.array(z.string().min(1).max(80)).min(1).max(100),sendEmail:z.boolean().default(true)});
+async function POSTHandler(request:NextRequest){
+ const user=await getWorkspaceUser(request);
+ if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+ const parsed=schema.safeParse(await request.json().catch(()=>null));
+ if(!parsed.success)return NextResponse.json({error:'Provide between 1 and 100 invoice IDs and a boolean sendEmail flag.'},{status:400});
+ const {invoiceIds,sendEmail}=parsed.data;
+ const rate=checkRateLimit('reminder:send:'+user.id,20,60000);
+ if(!rate.allowed)return NextResponse.json({error:'Please wait before sending more reminders.'},{status:429,headers:{'Retry-After':String(rate.retryAfterSec)}});
+ if(sendEmail&&(!process.env.EMAIL_USER||!process.env.EMAIL_PASS))return NextResponse.json({error:'Email delivery is not configured.'},{status:503});
+ const email=sendEmail?new EmailService():null,today=new Date(),results=[];
+ for(const invoiceId of Array.from(new Set(invoiceIds))){
+  try{
+   const invoice=await prisma.invoice.findFirst({where:{id:invoiceId,userId:user.id}});
+   if(!invoice){results.push({invoiceId,success:false,error:'Invoice not found'});continue;}
+   if(!['sent','overdue'].includes(invoice.status||'')){results.push({invoiceId,success:false,error:'Only outstanding invoices can receive reminders'});continue;}
+   if(!sendEmail){
+    const daysOverdue=Math.max(0,Math.floor((today.getTime()-Date.parse(invoice.dueDate||''))/86400000)||0);
+    const preview=ReminderService.generateReminderMessage({id:invoice.id,invoiceNumber:invoice.invoiceNumber,clientName:invoice.clientName,clientEmail:invoice.clientEmail,amount:Number(invoice.amount||0),dueDate:invoice.dueDate||'',daysOverdue,remindersSent:invoice.remindersSent||0});
+    results.push({invoiceId,success:true,emailSent:false,preview:true,subject:preview.subject,tone:preview.tone,urgency:preview.urgency});continue;
+   }
+   const result=await processScheduledReminder(prisma,invoiceId,today,async current=>email!.sendEmail({to:current.clientEmail,subject:'Payment reminder: Invoice '+current.invoiceNumber,html:EmailService.generatePaymentReminderEmail(current.clientName,current.invoiceNumber,current.clientCurrency||'USD',Number(current.amount||0),current.dueDate!,current.paymentLink||'')}),user.id);
+   results.push({invoiceId,success:result.remindersSent===1,emailSent:result.remindersSent===1,...(result.skipped?{error:'Reminder not delivered or invoice is not eligible. Check status, due date, preferences and cooldown.'}:{})});
+  }catch{results.push({invoiceId,success:false,error:'Unable to complete reminder. Check delivery logs before retrying.'});}
+ }
+ const successful=results.filter(r=>r.success).length;
+ return NextResponse.json({success:successful===results.length,results,summary:{total:results.length,successful,emailsSent:results.filter(r=>r.emailSent).length,failed:results.length-successful}});
 }
+
+export const POST=withWorkspaceAccess(POSTHandler);

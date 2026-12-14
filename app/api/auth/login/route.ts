@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthService } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import {z} from 'zod';
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`auth:login:${ip}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many login attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
-    const { email, password } = body;
+    const parsed=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),password:z.string().min(1).max(1000)}).safeParse(body);
+    if(!parsed.success)return NextResponse.json({error:'Invalid email or password'},{status:400});
+    const {email,password}=parsed.data;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -31,12 +44,22 @@ export async function POST(request: NextRequest) {
 
     const token = AuthService.generateToken(user.id);
 
-    return NextResponse.json({
-      user,
-      token,
+    const {aiApiKey,...safeUser}=user;
+    const response = NextResponse.json({
+      user:{...safeUser,hasAiApiKey:Boolean(aiApiKey)},
       message: 'Login successful!'
     });
+    response.cookies.set('active-workspace','',{httpOnly:true,sameSite:'lax',path:'/',secure:process.env.NODE_ENV==='production',maxAge:0});
+    response.cookies.set('auth-token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return response;
   } catch (error) {
+    if(error instanceof SyntaxError)return NextResponse.json({error:'Invalid JSON'},{status:400});
     console.error('Login error:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' },

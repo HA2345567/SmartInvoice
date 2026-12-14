@@ -1,4 +1,6 @@
-import { DatabaseService, Invoice } from './database';
+import { DatabaseService, Invoice,invalidateInvoicesCache } from './database';
+import {prisma} from './prisma';
+import {processScheduledReminder} from './scheduled-reminders';
 
 export type Tone = 'polite' | 'firm' | 'final';
 
@@ -18,7 +20,7 @@ export class AIAgentService {
     private static readonly TEMPLATES = {
         polite: {
             subject: (inv: string) => `Quick check-in regarding Invoice #${inv}`,
-            body: (name: string, inv: string, date: string) => `Hi ${name},\n\nI hope you're having a great week!\n\nI just wanted to drop a friendly note regarding Invoice #${inv} which was due on ${new Date(date).toLocaleDateString()}. It might have just slipped through perfectly normal.\n\nCould you please check on this when you have a moment?\n\nBest regards,`
+            body: (name: string, inv: string, date: string) => `Hi ${name},\n\nI hope you're having a great week!\n\nI just wanted to drop a friendly note regarding Invoice #${inv} which was due on ${new Date(date).toLocaleDateString()}. It may have slipped through.\n\nCould you please check on this when you have a moment?\n\nBest regards,`
         },
         firm: {
             subject: (inv: string) => `Reminder: Payment overdue for Invoice #${inv}`,
@@ -26,46 +28,54 @@ export class AIAgentService {
         },
         final: {
             subject: (inv: string) => `URGENT: Final Notice for Invoice #${inv}`,
-            body: (name: string, inv: string) => `Hi ${name},\n\nWe still have not received payment for Invoice #${inv}, effectively immediately.\n\nPlease remit payment immediately to close this balance.\n\nIf payment is not received, we may have to escalate this matter.\n\nSincerely,`
+            body: (name: string, inv: string) => `Hi ${name},\n\nWe still have not received payment for Invoice #${inv}, which requires immediate attention.\n\nPlease remit payment promptly to close this balance.\n\nIf payment is not received, we may have to escalate this matter.\n\nSincerely,`
         }
     };
 
+    private static escapeHtml(text: string): string {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    private static utcDayStart(d: Date): number {
+        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+
     /**
      * Scans all invoices for a user and identifies those requiring follow-up.
-     * Simulates an AI deciding the best course of action based on overdue duration.
      */
     static async scanForFollowUps(userId: string): Promise<FollowUpAction[]> {
-        const invoices = await DatabaseService.getInvoices(userId);
-        const today = new Date();
+        const invoices = await DatabaseService.getInvoicesSummary(userId);
+        const todayStart = this.utcDayStart(new Date());
         const actions: FollowUpAction[] = [];
 
         for (const invoice of invoices) {
-            if (invoice.status === 'paid' || invoice.status === 'draft') continue;
+            if (!['sent','overdue'].includes(invoice.status) || (invoice.remindersSent || 0) >= 5) continue;
 
             const dueDate = new Date(invoice.dueDate);
-            const diffTime = today.getTime() - dueDate.getTime();
-            const daysOverdue = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            if (Number.isNaN(dueDate.getTime())) continue;
+            const daysOverdue = Math.floor((todayStart - this.utcDayStart(dueDate)) / (1000 * 60 * 60 * 24));
 
             if (daysOverdue > 0) {
-                // AI Logic for Tone Selection
                 let tone: Tone = 'polite';
                 if (daysOverdue > 7) tone = 'firm';
                 if (daysOverdue > 14) tone = 'final';
 
-                // Don't spam: Check last reminder sent
+                // Enforce true 72h (3-day) reminder cooldown
                 const lastSent = invoice.lastReminderSent ? new Date(invoice.lastReminderSent) : null;
-                if (lastSent) {
-                    const daysSinceLast = Math.ceil((today.getTime() - lastSent.getTime()) / (1000 * 60 * 60 * 24));
-                    // If we already sent a reminder recently (e.g., within 3 days), skip
+                if (lastSent && !Number.isNaN(lastSent.getTime())) {
+                    const daysSinceLast = Math.floor((todayStart - this.utcDayStart(lastSent)) / (1000 * 60 * 60 * 24));
                     if (daysSinceLast < 3) continue;
                 }
 
-                // Generate Content
-                // Generate Content
                 const subject = this.TEMPLATES[tone].subject(invoice.invoiceNumber);
-                // ts-ignore to handle variable argument length cleanly in strict mode if needed, though with 'any' or proper types it works
-                // @ts-ignore 
-                const body = this.TEMPLATES[tone].body(invoice.clientName, invoice.invoiceNumber, tone === 'firm' ? daysOverdue : invoice.dueDate);
+                const body = tone === 'firm'
+                    ? this.TEMPLATES.firm.body(invoice.clientName, invoice.invoiceNumber, daysOverdue)
+                    : this.TEMPLATES[tone].body(invoice.clientName, invoice.invoiceNumber, invoice.dueDate);
 
                 actions.push({
                     invoiceId: invoice.id,
@@ -85,67 +95,54 @@ export class AIAgentService {
     }
 
     /**
-     * Executes the action: Sends the email via Resend and updates DB.
-     * Note: This is server-side logic in a trusted environment (API route).
+     * Executes the action: verifies invoice ownership, sends email to DB-verified recipient, and updates DB.
      */
     static async executeFollowUp(userId: string, action: FollowUpAction): Promise<boolean> {
-        try {
-            console.log(`[AI Agent] Attempting to send ${action.suggestedTone} email to ${action.clientEmail} for Invoice ${action.invoiceId}`);
+        const result=await processScheduledReminder(prisma,action.invoiceId,new Date(),async invoice=>{
+        const recipientEmail=invoice.clientEmail.trim();
+        const safeHtml = this.escapeHtml(action.body).replace(/\n/g, '<br/>');
+        let emailSent = false;
 
-            // Send email using SMTP (Nodemailer) if configured, or fallback to Resend
-            let emailSent = false;
-            if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-                try {
-                    const { EmailService } = await import('@/lib/email-service');
-                    const emailService = new EmailService();
-                    emailSent = await emailService.sendEmail({
-                        to: action.clientEmail,
-                        subject: action.subject,
-                        html: action.body.replace(/\n/g, '<br/>'),
-                    });
-                    if (emailSent) {
-                        console.log('[AI Agent] Follow-up email dispatched via SMTP to:', action.clientEmail);
-                    }
-                } catch (smtpErr: any) {
-                    console.warn('[AI Agent] SMTP dispatch warning:', smtpErr?.message || smtpErr);
-                }
-            }
-
-            if (!emailSent && process.env.RESEND_API_KEY) {
-                try {
-                    const { Resend } = await import('resend');
-                    const resend = new Resend(process.env.RESEND_API_KEY);
-                    await resend.emails.send({
-                        from: process.env.EMAIL_FROM || 'SmartInvoice AI <ai@onboarding.resend.dev>',
-                        to: [action.clientEmail],
-                        subject: action.subject,
-                        html: action.body.replace(/\n/g, '<br/>'),
-                    });
-                    emailSent = true;
-                    console.log('[AI Agent] Follow-up email dispatched via Resend to:', action.clientEmail);
-                } catch (emailErr: any) {
-                    console.warn('[AI Agent] Resend email warning (will still record follow-up in DB):', emailErr?.message || emailErr);
-                }
-            }
-
-            if (!emailSent && !process.env.RESEND_API_KEY && (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
-                console.log('[AI Agent] Neither working SMTP nor Resend is configured. Simulating email dispatch to:', action.clientEmail);
-            }
-
-            // Update Invoice Record in DB
-            const invoice = await DatabaseService.getInvoiceById(userId, action.invoiceId);
-            if (invoice) {
-                await DatabaseService.updateInvoice(userId, action.invoiceId, {
-                    remindersSent: (invoice.remindersSent || 0) + 1,
-                    lastReminderSent: new Date().toISOString()
+        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+            try {
+                const { EmailService } = await import('@/lib/email-service');
+                const emailService = new EmailService();
+                emailSent = await emailService.sendEmail({
+                    to: recipientEmail,
+                    subject: action.subject,
+                    html: safeHtml,
                 });
-                return true;
+            } catch (smtpErr: any) {
+                console.warn('[AI Agent] SMTP dispatch warning:', smtpErr?.message || smtpErr);
             }
-            return true;
-
-        } catch (error) {
-            console.error('[AI Agent] Execution failed:', error);
-            throw error;
         }
+
+        if (!emailSent && process.env.RESEND_API_KEY) {
+            try {
+                const { Resend } = await import('resend');
+                const resend = new Resend(process.env.RESEND_API_KEY);
+                const res = await resend.emails.send({
+                    from: process.env.EMAIL_FROM || 'SmartInvoice AI <ai@onboarding.resend.dev>',
+                    to: [recipientEmail],
+                    subject: action.subject,
+                    html: safeHtml,
+                });
+                if (!res?.error) {
+                    emailSent = true;
+                }
+            } catch (emailErr: any) {
+                console.warn('[AI Agent] Resend email warning:', emailErr?.message || emailErr);
+            }
+        }
+
+        if (!emailSent) {
+            throw new Error('Email delivery failed or no email provider (SMTP/Resend) is configured');
+        }
+
+        return true;
+        },userId);
+        if(result.remindersSent!==1)throw new Error('Invoice is not eligible for a reminder. Check its status, due date, preferences and cooldown.');
+        invalidateInvoicesCache(userId);
+        return true;
     }
 }

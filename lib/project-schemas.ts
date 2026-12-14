@@ -1,0 +1,4 @@
+import {z} from 'zod';
+const date=z.union([z.literal(''),z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v)]).nullable().optional();
+export const projectSchema=z.object({name:z.string().trim().min(1).max(200),description:z.string().max(10000).optional(),clientId:z.union([z.string().uuid(),z.literal('')]).nullable().optional(),status:z.enum(['active','planning','completed','on_hold']).optional(),budget:z.coerce.number().finite().min(0).max(1_000_000_000).optional(),currency:z.string().regex(/^[A-Z]{3}$/).optional(),startDate:date,dueDate:date});
+export const taskSchema=z.object({title:z.string().trim().min(1).max(300),projectId:z.string().uuid(),description:z.string().max(10000).optional(),status:z.enum(['todo','in_progress','done']).optional(),priority:z.enum(['low','normal','high']).optional(),dueDate:date});

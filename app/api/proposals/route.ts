@@ -1,6 +1,9 @@
+import {withWorkspaceAccess} from '@/lib/workspace-access';
+import {z} from 'zod';
+import {invoiceTotals} from '@/lib/invoice-validation';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth-helpers';
-import { getNeonSql } from '@/lib/database-config';
+import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
+import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -41,238 +44,243 @@ function transformProposal(data: any): any {
   if (!data) return null;
   let items = data.items;
   if (typeof items === 'string') {
-    try { items = JSON.parse(items); } catch (e) { items = []; }
+    try { items = JSON.parse(items); } catch { items = []; }
   }
-  let aiSuggestions = data.aisuggestions;
+  let aiSuggestions = data.aiSuggestions;
   if (typeof aiSuggestions === 'string') {
-    try { aiSuggestions = JSON.parse(aiSuggestions); } catch (e) { aiSuggestions = []; }
+    try { aiSuggestions = JSON.parse(aiSuggestions); } catch { aiSuggestions = []; }
   }
 
-  const validDays = parseInt(data.validuntildays) || 30;
-  const createdDate = data.date ? new Date(data.date) : new Date(data.createdat || Date.now());
+  const validDays = Number(data.validUntilDays) || 30;
+  const createdDate = data.date ? new Date(data.date) : new Date(data.createdAt || Date.now());
   const validUntilDate = new Date(createdDate.getTime() + validDays * 24 * 60 * 60 * 1000);
-  const validUntil = !isNaN(validUntilDate.getTime()) ? validUntilDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+  const validUntil = !isNaN(validUntilDate.getTime())
+    ? validUntilDate.toISOString().split('T')[0]
+    : new Date().toISOString().split('T')[0];
 
-  const proposalNumber = data.proposalnumber || `PROP-${data.id?.slice(0, 6) || '001'}`;
+  const proposalNumber = data.proposalNumber || `PROP-${data.id?.slice(0, 6) || '001'}`;
 
   return {
     id: data.id,
-    userId: data.userid,
-    proposalNumber: proposalNumber,
+    userId: data.userId,
+    proposalNumber,
     proposalNum: proposalNumber,
     title: data.title || 'Untitled Proposal',
-    clientName: data.clientname || 'Valued Client',
-    clientEmail: data.clientemail || '',
-    clientCompany: data.clientcompany || '',
-    clientAddress: data.clientaddress || '',
-    amount: parseFloat(data.amount || 0),
+    clientName: data.clientName || 'Valued Client',
+    clientEmail: data.clientEmail || '',
+    clientCompany: data.clientCompany || '',
+    clientAddress: data.clientAddress || '',
+    amount: Number(data.amount || 0),
     status: data.status || 'draft',
-    date: data.date || (data.createdat ? data.createdat.split('T')[0] : new Date().toISOString().split('T')[0]),
+    date: data.date || (data.createdAt ? data.createdAt.split('T')[0] : new Date().toISOString().split('T')[0]),
     validUntil,
     validUntilDays: validDays,
     validDays,
     items: Array.isArray(items) ? items : [],
     scope: data.scope || '',
     terms: data.terms || '',
-    aiSummary: data.aisummary || '',
+    aiSummary: data.aiSummary || '',
     aiSuggestions: Array.isArray(aiSuggestions) ? aiSuggestions : [],
-    createdAt: data.createdat,
-    updatedAt: data.updatedat,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
   };
 }
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     const { searchParams } = new URL(request.url);
     const statusFilter = searchParams.get('status');
 
-    let proposals: any[];
-    if (statusFilter && statusFilter !== 'all') {
-      proposals = await sql`SELECT * FROM proposals WHERE userid = ${user.id} AND status = ${statusFilter} ORDER BY createdat DESC`;
-    } else {
-      proposals = await sql`SELECT * FROM proposals WHERE userid = ${user.id} ORDER BY createdat DESC`;
-    }
+    const proposals = await prisma.proposal.findMany({
+      where: {
+        userId: user.id,
+        ...(statusFilter && statusFilter !== 'all' ? { status: statusFilter } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    const transformed = (proposals || []).map(transformProposal);
+    const transformed = proposals.map(transformProposal);
     const total = transformed.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const count = transformed.length;
     const accepted = transformed.filter((p: any) => p.status === 'accepted').length;
     const pending = transformed.filter((p: any) => ['draft', 'sent', 'viewed'].includes(p.status)).length;
     const winRate = count > 0 ? Math.round((accepted / count) * 100).toString() : '0';
 
-    const summary = {
-      total,
-      count,
-      accepted,
-      pending,
-      winRate,
-    };
-
-    return NextResponse.json({
-      proposals: transformed,
-      summary,
-    }, {
-      headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
+    return NextResponse.json(
+      {
+        proposals: transformed,
+        summary: {
+          total,
+          count,
+          accepted,
+          pending,
+          winRate,
+        },
       },
-    });
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
   } catch (error) {
+    if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
     console.error('Get proposals error:', error);
-    return NextResponse.json({
-      proposals: [],
-      summary: { total: 0, count: 0, accepted: 0, pending: 0, winRate: '0' },
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        proposals: [],
+        summary: { total: 0, count: 0, accepted: 0, pending: 0, winRate: '0' },
+      },
+      { status: 500 }
+    );
   }
 }
 
-export async function POST(request: NextRequest) {
+async function POSTHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     const data = await request.json();
 
     if (!data.title || !data.clientName || !data.clientEmail) {
-      return NextResponse.json({
-        error: 'Title, client name, and client email are required'
-      }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Title, client name, and client email are required' },
+        { status: 400 }
+      );
     }
 
-    const validatedItems = (data.items || []).map((item: any, index: number) => ({
-      id: item.id || `item_${index + 1}`,
-      description: item.description || '',
-      quantity: parseFloat(item.quantity) || 1,
-      rate: parseFloat(item.rate) || 0,
-      amount: parseFloat(item.amount) || (parseFloat(item.quantity) || 1) * (parseFloat(item.rate) || 0)
-    }));
-
-    const amount = validatedItems.reduce((sum: number, item: any) => sum + item.amount, 0);
-    const validUntilDays = parseInt(data.validDays || data.validUntilDays) || 30;
-
+    const parsed=z.object({title:z.string().trim().min(1).max(300),clientName:z.string().trim().min(1).max(200),clientEmail:z.string().trim().email().max(320),status:z.enum(['draft','sent','accepted','declined']).optional()}).parse(data);
+    Object.assign(data,parsed);
+    const computed=invoiceTotals({...data,clientCurrency:'USD',taxRate:0,discountRate:0});
+    const validatedItems=computed.items,amount=computed.amount;
+    const validUntilDays=z.coerce.number().int().min(1).max(3650).parse(data.validDays||data.validUntilDays||30);
     const proposalNumber = data.proposalNumber || data.proposalNum || `PROP-${Date.now().toString().slice(-6)}`;
     const aiSummary = data.aiSummary || generateAISummary(data.title, data.clientName, validatedItems, amount);
     const aiSuggestions = generateAISuggestions(data.clientName, validatedItems, amount, validUntilDays);
-    const id = crypto.randomUUID();
     const now = new Date().toISOString();
 
-    const result = await sql`
-      INSERT INTO proposals (
-        id, userid, proposalnumber, title, clientname, clientemail, clientcompany, clientaddress, amount, status, date, validuntildays, items, scope, terms, aisummary, aisuggestions, createdat, updatedat
-      ) VALUES (
-        ${id}, ${user.id}, ${proposalNumber}, ${data.title}, ${data.clientName}, ${data.clientEmail.toLowerCase()}, ${data.clientCompany || null}, ${data.clientAddress || ''}, ${amount}, ${data.status || 'draft'}, ${data.date || now.split('T')[0]}, ${validUntilDays}, ${JSON.stringify(validatedItems)}, ${data.scope || null}, ${data.terms || null}, ${aiSummary}, ${JSON.stringify(aiSuggestions)}, ${now}, ${now}
-      )
-      RETURNING *
-    `;
+    const created = await prisma.proposal.create({
+      data: {
+        userId: user.id,
+        proposalNumber,
+        title: data.title,
+        clientName: data.clientName,
+        clientEmail: data.clientEmail.toLowerCase(),
+        clientCompany: data.clientCompany || null,
+        clientAddress: data.clientAddress || '',
+        amount,
+        status: data.status || 'draft',
+        date: data.date || now.split('T')[0],
+        validUntilDays,
+        items: validatedItems,
+        scope: data.scope || null,
+        terms: data.terms || null,
+        aiSummary,
+        aiSuggestions,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
 
     return NextResponse.json({
       success: true,
-      proposal: transformProposal(result[0]),
-      message: 'Proposal created successfully'
+      proposal: transformProposal(created),
+      message: 'Proposal created successfully',
     });
   } catch (error) {
+    if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
     console.error('Create proposal error:', error);
-    return NextResponse.json({
-      error: 'Failed to create proposal',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to create proposal',
+      },
+      { status: 500 }
+    );
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function PUTHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     const data = await request.json();
-
     if (!data.id) {
       return NextResponse.json({ error: 'Proposal ID is required' }, { status: 400 });
     }
 
-    const existing = await sql`SELECT * FROM proposals WHERE userid = ${user.id} AND id = ${data.id} LIMIT 1`;
-    if (!existing || existing.length === 0) {
+    const current = await prisma.proposal.findFirst({
+      where: { id: data.id, userId: user.id },
+    });
+
+    if (!current) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     const now = new Date().toISOString();
-    const current = existing[0];
-
-    const newStatus = data.status || current.status;
-    const newTitle = data.title || current.title;
-    const newClientName = data.clientName || current.clientname;
-    const newClientEmail = data.clientEmail ? data.clientEmail.toLowerCase() : current.clientemail;
-    const newCompany = data.clientCompany !== undefined ? data.clientCompany : current.clientcompany;
-    const newAddress = data.clientAddress !== undefined ? data.clientAddress : current.clientaddress;
-    const newScope = data.scope !== undefined ? data.scope : current.scope;
-    const newTerms = data.terms !== undefined ? data.terms : current.terms;
-
     let newItems = current.items;
     let newAmount = current.amount;
+
     if (data.items) {
-      const validated = (data.items || []).map((item: any, index: number) => ({
-        id: item.id || `item_${index + 1}`,
-        description: item.description || '',
-        quantity: parseFloat(item.quantity) || 1,
-        rate: parseFloat(item.rate) || 0,
-        amount: parseFloat(item.amount) || (parseFloat(item.quantity) || 1) * (parseFloat(item.rate) || 0)
-      }));
-      newItems = JSON.stringify(validated);
-      newAmount = validated.reduce((sum: number, i: any) => sum + i.amount, 0);
+      const computed=invoiceTotals({items:data.items,clientCurrency:'USD',taxRate:0,discountRate:0});
+      newItems=computed.items as any;
+      newAmount=computed.amount as any;
     }
 
-    const updated = await sql`
-      UPDATE proposals
-      SET status = ${newStatus},
-          title = ${newTitle},
-          clientname = ${newClientName},
-          clientemail = ${newClientEmail},
-          clientcompany = ${newCompany},
-          clientaddress = ${newAddress},
-          items = ${newItems},
-          amount = ${newAmount},
-          scope = ${newScope},
-          terms = ${newTerms},
-          updatedat = ${now}
-      WHERE userid = ${user.id} AND id = ${data.id}
-      RETURNING *
-    `;
+    const changes=z.object({title:z.string().trim().min(1).max(300).optional(),clientName:z.string().trim().min(1).max(200).optional(),clientEmail:z.string().trim().email().max(320).optional(),status:z.enum(['draft','sent','accepted','declined']).optional()}).parse(data);
+    Object.assign(data,changes);
+    const updated = await prisma.proposal.update({
+      where: { id: data.id },
+      data: {
+        status: data.status || current.status,
+        title: data.title || current.title,
+        clientName: data.clientName || current.clientName,
+        clientEmail: data.clientEmail ? data.clientEmail.toLowerCase() : current.clientEmail,
+        clientCompany: data.clientCompany !== undefined ? data.clientCompany : current.clientCompany,
+        clientAddress: data.clientAddress !== undefined ? data.clientAddress : current.clientAddress,
+        items: newItems ?? undefined,
+        amount: newAmount,
+        scope: data.scope !== undefined ? data.scope : current.scope,
+        terms: data.terms !== undefined ? data.terms : current.terms,
+        updatedAt: now,
+      },
+    });
 
     return NextResponse.json({
       success: true,
-      proposal: transformProposal(updated[0]),
-      message: 'Proposal updated successfully'
+      proposal: transformProposal(updated),
+      message: 'Proposal updated successfully',
     });
   } catch (error) {
+    if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
     console.error('Update proposal error:', error);
-    return NextResponse.json({
-      error: 'Failed to update proposal',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to update proposal',
+      },
+      { status: 500 }
+    );
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function DELETEHandler(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const sql = getNeonSql();
     let id = request.nextUrl.searchParams.get('id');
-
     if (!id) {
       try {
         const body = await request.json();
@@ -284,25 +292,31 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Proposal ID is required' }, { status: 400 });
     }
 
-    const deleted = await sql`
-      DELETE FROM proposals
-      WHERE userid = ${user.id} AND id = ${id}
-      RETURNING id
-    `;
+    const deleted = await prisma.proposal.deleteMany({
+      where: { id, userId: user.id },
+    });
 
-    if (!deleted || deleted.length === 0) {
+    if (deleted.count === 0) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Proposal deleted successfully'
+      message: 'Proposal deleted successfully',
     });
   } catch (error) {
+    if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
     console.error('Delete proposal error:', error);
-    return NextResponse.json({
-      error: 'Failed to delete proposal',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to delete proposal',
+      },
+      { status: 500 }
+    );
   }
 }
+
+export const GET=withWorkspaceAccess(GETHandler);
+export const POST=withWorkspaceAccess(POSTHandler);
+export const PUT=withWorkspaceAccess(PUTHandler);
+export const DELETE=withWorkspaceAccess(DELETEHandler);

@@ -5,18 +5,18 @@ import dynamic from 'next/dynamic';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  BarChart3,
-  TrendingUp,
-  DollarSign,
-  FileText,
-  Users,
-  Calendar,
-  AlertCircle,
-  Loader2,
-  RotateCw,
-  ShieldCheck,
-  Clock,
+import { 
+  BarChart3, 
+  TrendingUp, 
+  DollarSign, 
+  FileText, 
+  Users, 
+  Calendar, 
+  AlertCircle, 
+  Loader2, 
+  RotateCw, 
+  ShieldCheck, 
+  Clock, 
   Sparkles,
   ArrowUpRight,
   ArrowDownRight,
@@ -298,9 +298,9 @@ export default function AnalyticsPage() {
               </Badge>
             </div>
             <div className="w-full bg-[#2e3338] rounded-full h-2 mt-4 overflow-hidden">
-              <div
-                className="bg-[#d4d4d8] h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, analytics.businessHealth ?? 85)}%` }}
+              <div 
+                className="bg-[#d4d4d8] h-2 rounded-full transition-all duration-500" 
+                style={{ width: `${Math.min(100, analytics.businessHealth ?? 85)}%` }} 
               />
             </div>
             <p className="text-xs text-[#939ea9] mt-3">
@@ -440,7 +440,7 @@ export default function AnalyticsPage() {
             ) : (
               <div className="space-y-3">
                 {analytics.topClients.map((client, index) => (
-                  <div
+                  <div 
                     key={client.id || index}
                     className="flex items-center justify-between p-3 rounded-xl bg-dashboard-raised border border-white/5 hover:border-dashboard-border transition-colors"
                   >
