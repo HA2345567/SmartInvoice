@@ -1,0 +1,39 @@
+name: Customer email scheduler
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: customer-email-scheduler
+  cancel-in-progress: false
+
+jobs:
+  deliver-due-emails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Deliver due trial and founder messages
+        env:
+          CRON_SECRET: ${{ secrets.SMARTINVOICE_CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo 'SMARTINVOICE_CRON_SECRET is not configured.' >&2
+            exit 1
+          fi
+          failed=0
+          for route in trial-emails founder-feedback; do
+            # Do not follow redirects or print response bodies containing customer data.
+            status=$(curl --silent --show-error --max-time 90 \
+              --output /dev/null --write-out '%{http_code}' \
+              --header "Authorization: Bearer $CRON_SECRET" \
+              "https://smartinvoice.dev/api/cron/$route") || status=000
+            echo "$route returned HTTP $status"
+            if [ "$status" != '200' ]; then failed=1; fi
+          done
+          exit "$failed"
