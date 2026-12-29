@@ -82,6 +82,7 @@ export function AuthSplitShell({
             <div className="auth-mobile-brand mb-6 flex justify-center md:hidden">
               <Link
                 href="/"
+                aria-label="SmartInvoice home"
                 className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-white"
               >
                 <LogoMarkOnly size={22} />

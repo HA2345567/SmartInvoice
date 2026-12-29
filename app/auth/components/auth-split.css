@@ -18,6 +18,9 @@
 .auth-shell-fixed .auth-google{margin-top:12px}
 .auth-shell-fixed .auth-divider{margin-block:12px}
 .auth-shell-fixed .auth-switch,.auth-shell-fixed .auth-legal{margin-top:12px}
+@media(min-width:768px){
+ .auth-shell-fixed .auth-mobile-brand{display:flex;margin-bottom:20px}
+}
 @media(max-width:767px){
  .auth-shell-fixed .auth-card{height:auto;max-height:100%}
  .auth-shell-fixed .auth-visual-video{height:clamp(56px,14dvh,118px)}
@@ -40,3 +43,6 @@
  .auth-shell-fixed .auth-card:has(.auth-visual-video) .auth-form{padding:8px 20px 10px}
 }
 @media(max-height:400px){.auth-shell-fixed .auth-eyebrow{display:none}}
+@media(min-width:768px) and (max-height:520px){
+ .auth-shell-fixed .auth-mobile-brand{margin-bottom:8px}
+}
