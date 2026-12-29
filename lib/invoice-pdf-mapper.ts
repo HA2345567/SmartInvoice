@@ -145,6 +145,8 @@ export function mapInvoiceToPdfData(
     taxRate: Number(source.taxRate || 0),
     discountRate: Number(source.discountRate || 0),
     paymentLink: source.paymentLink,
+    paymentMethod: source.paymentMethod ?? meta.paymentMethod,
+    paymentNotes: source.paymentNotes ?? meta.paymentNotes,
     companyName: source.companyName ?? meta.companyName ?? user?.company ?? user?.name ?? 'SmartInvoice',
     companyAddress: source.companyAddress ?? meta.companyAddress ?? user?.companyAddress ?? '',
     companyGST: source.companyGST ?? meta.companyGST ?? user?.companyGST ?? '',

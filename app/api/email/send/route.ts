@@ -41,49 +41,28 @@ async function POSTHandler(request: NextRequest) {
       if(!client&&!invoice)return NextResponse.json({error:'Choose a customer from your workspace before sending email.'},{status:403});
     }
 
-    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-      try {
-        const emailService = new EmailService();
-        const sent = await emailService.sendEmail({
-          to,
-          subject: cleanSubject,
-          html,
-        });
-
-        if (sent) {
-          return NextResponse.json({ success: true, provider: 'smtp' });
-        }
-      } catch (smtpError: unknown) {
-        console.error('[Email API] SMTP Exception:', smtpError instanceof Error ? smtpError.message : smtpError);
-      }
-      // An ambiguous SMTP failure must not trigger a second delivery through another provider.
-      return NextResponse.json({error:'Email delivery failed. Check delivery logs before retrying.'},{status:502});
+    const provider = EmailService.getProvider();
+    if (provider === 'none') {
+      return NextResponse.json({ error: 'No email provider configured' }, { status: 503 });
     }
 
-    if (process.env.RESEND_API_KEY) {
-      try {
-        const { Resend } = await import('resend');
-        const resend = new Resend(process.env.RESEND_API_KEY);
+    try {
+      const emailService = new EmailService();
+      const sent = await emailService.sendEmail({
+        to,
+        subject: cleanSubject,
+        html,
+      });
 
-        const { data, error } = await resend.emails.send({
-          from: process.env.EMAIL_FROM || 'SmartInvoice AI <ai@onboarding.resend.dev>',
-          to: [to],
-          subject: cleanSubject,
-          html,
-        });
-
-        if (error) {
-          console.error('Resend API Error:', error);
-          return NextResponse.json({ error: 'Failed to send email' }, { status: 400 });
-        }
-
-        return NextResponse.json({ success: true, provider: 'resend', data });
-      } catch (resendError: unknown) {
-        console.error('[Email API] Resend Exception:', resendError instanceof Error ? resendError.message : resendError);
+      if (sent) {
+        return NextResponse.json({ success: true, provider });
       }
+    } catch (sendError: unknown) {
+      console.error('[Email API] Email send exception:', sendError instanceof Error ? sendError.message : sendError);
     }
 
-    return NextResponse.json({ error: 'No email provider configured' }, { status: 503 });
+    // Do not fall through to a second provider after an ambiguous delivery failure.
+    return NextResponse.json({ error: 'Email delivery failed. Check delivery logs before retrying.' }, { status: 502 });
   } catch (error) {
     console.error('Email API Error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

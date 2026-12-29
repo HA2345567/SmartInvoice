@@ -12,8 +12,8 @@ async function testEmail(request:NextRequest){
  if(input.data.testEmail.toLowerCase()!==user.email.toLowerCase())return NextResponse.json({error:'Test messages can only be sent to your account email.'},{status:400});
  const account=checkRateLimit('email:test:'+user.actorId,3,3600000),ip=checkRateLimit('email:test:ip:'+getClientIp(request),10,3600000);
  if(!account.allowed||!ip.allowed)return NextResponse.json({error:'Test email limit reached. Please try later.'},{status:429,headers:{'Retry-After':String(Math.max(account.retryAfterSec,ip.retryAfterSec))}});
- if(!process.env.EMAIL_USER||!process.env.EMAIL_PASS)return NextResponse.json({error:'Email delivery is not configured.'},{status:503});
- const sent=await new EmailService().sendEmail({to:user.email,subject:'SmartInvoice email delivery test',html:'<p>This test confirms that SmartInvoice can deliver email to your account.</p>'});
+ if(!EmailService.isConfigured())return NextResponse.json({error:'Email delivery is not configured.'},{status:503});
+ const sent=await new EmailService().sendEmail({to:user.email,subject:'SmartInvoice email delivery test',text:`Hi ${user.name||'there'},\n\nThis is the email delivery test you requested from SmartInvoice. No payment is required and no customer action is needed.\n\nIf you can read this message, it has reached this mailbox.\n\nThe SmartInvoice team`});
  return NextResponse.json(sent?{success:true,message:'Test email sent to your account.'}:{success:false,error:'Email delivery failed. Check the server delivery logs.'},{status:sent?200:502});
 }
 export const POST=withWorkspaceAccess(testEmail);

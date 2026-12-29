@@ -1,0 +1,35 @@
+.reminders-workspace{display:grid;gap:16px;padding:20px 0 32px;color:#f0f1ef}
+.reminders-header,.reminders-panel-head,.reminders-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reminders-header{flex-wrap:wrap;margin-bottom:2px}
+.reminders-eyebrow{display:inline-flex;align-items:center;gap:6px;color:#a0d6af;font-size:11px;font-weight:600;letter-spacing:.04em}
+.reminders-header h1{font-size:clamp(25px,3vw,34px);font-weight:650;letter-spacing:-.05em;line-height:1.15;margin:5px 0}
+.reminders-header p,.reminders-panel-head p{font-size:13px;color:#a5aaa6}
+.reminders-actions button,.reminders-filter select{display:inline-flex;align-items:center;gap:7px;border:1px solid #363a37;background:#232624;color:#e7e9e6;border-radius:999px;padding:9px 14px;font-size:12px;font-weight:600}
+.reminders-actions .reminders-primary{background:#dce8dc;color:#172219;border-color:#dce8dc}
+.reminders-actions button:disabled{opacity:.5;cursor:not-allowed}
+.reminders-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.reminders-stat,.reminders-panel{border:1px solid #333635;background:#1b1d1c;border-radius:18px}
+.reminders-stat{padding:16px;position:relative;min-height:112px}
+.reminders-stat-icon{position:absolute;right:14px;top:14px;width:32px;height:32px;display:grid;place-items:center;border-radius:10px}
+.reminders-stat-icon.red{background:#422728;color:#f7a4a4}.reminders-stat-icon.amber{background:#3b3222;color:#edc586}.reminders-stat-icon.green{background:#273b2e;color:#a2dcb1}
+.reminders-stat p,.reminders-stat small{color:#a5aaa6;font-size:12px}
+.reminders-stat p{padding-right:34px}.reminders-stat strong{display:block;font-size:25px;letter-spacing:-.045em;line-height:1.3;margin:8px 0 2px}
+.reminders-panel{overflow:hidden}
+.reminders-panel-head{padding:16px 18px;border-bottom:1px solid #333635;flex-wrap:wrap}
+.reminders-panel-head h2{font-size:17px;font-weight:650;letter-spacing:-.025em;margin-bottom:3px}
+.reminders-filter select{padding:7px 10px}
+.reminders-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:135px;color:#a5aaa6;font-size:12px;text-align:center;padding:20px}
+.reminders-empty svg{color:#95d4a6}.reminders-empty strong{color:#e4e7e3;font-size:15px}
+.reminders-select-all{display:flex;align-items:center;gap:10px;padding:12px 18px;font-size:12px;color:#b4b9b5}
+.reminders-workspace input[type=checkbox]{accent-color:#86d39c;width:16px;height:16px;flex:none}
+.reminders-rows{padding:0 18px}
+.reminders-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #303331}
+.reminders-row-name{flex:1;min-width:0}.reminders-row-name strong,.reminders-row-name span,.reminders-row-meta small{display:block}
+.reminders-row-name strong,.reminders-row-meta{font-size:13px}.reminders-row-name span,.reminders-row-meta small{font-size:11px;color:#a5aaa6;margin-top:3px}
+.reminders-row-meta .urgent{color:#f0a1a1}.reminders-row a{color:#a5aaa6;padding:6px}
+.reminders-suggestion{padding:12px 0;font-size:13px}.reminders-suggestion p{color:#a5aaa6;margin-top:3px}
+.reminders-updated{display:flex;gap:6px;align-items:center;color:#969c97;font-size:11px}
+.reminders-error{color:#f4a7a7;font-size:13px}.reminders-error button{text-decoration:underline}
+.reminders-workspace :focus-visible{outline:2px solid #91dba6;outline-offset:3px}
+@media(max-width:700px){.reminders-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.reminders-stat:last-child{grid-column:1/-1;min-height:85px}.reminders-workspace{padding-top:12px;gap:12px}}
+@media(max-width:440px){.reminders-stats{grid-template-columns:1fr 1fr;gap:8px}.reminders-stat{padding:12px}.reminders-stat-icon{width:25px;height:25px;right:9px;top:9px}.reminders-row{flex-wrap:wrap}.reminders-actions{width:100%;justify-content:flex-start}}

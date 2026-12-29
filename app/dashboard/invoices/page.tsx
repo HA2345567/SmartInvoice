@@ -1,7 +1,9 @@
 'use client';
+import {TableDirectorySkeleton} from '@/components/ui/dashboard-skeletons';
 import RuneyPageOverview from '../components/RuneyPageOverview';
+import { documentMoney } from '@/lib/document-currency';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,10 +31,7 @@ const formatDate = (dateString: string | null | undefined, formatString: string 
 };
 
 // Helper function to safely format currency amounts
-const formatCurrency = (amount: number | null | undefined) => {
-  if (amount === null || amount === undefined || isNaN(amount)) return '0.00';
-  return Number(amount).toFixed(2);
-};
+const formatCurrency = documentMoney;
 
 interface Analytics {
   totalRevenue: number;
@@ -125,7 +124,6 @@ const paymentMethods = [
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -203,7 +201,7 @@ export default function InvoicesPage() {
     }
   }, [authLoading, fetchInvoices]);
 
-  const filterInvoices = () => {
+  const filteredInvoices = useMemo(() => {
     let filtered = invoices;
 
     if (searchTerm) {
@@ -220,8 +218,8 @@ export default function InvoicesPage() {
       filtered = filtered.filter(invoice => invoice.status === statusFilter);
     }
 
-    setFilteredInvoices(filtered);
-  };
+    return filtered;
+  }, [invoices, searchTerm, statusFilter]);
 
   const handleDuplicateInvoice = async (invoiceId: string) => {
     try {
@@ -280,6 +278,7 @@ export default function InvoicesPage() {
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
+        void import('@/lib/product-tracking').then(({trackProductEvent})=>trackProductEvent('pdf_download','saved_invoice')).catch(()=>{});
         
         toast({
           title: 'Success',
@@ -496,6 +495,11 @@ export default function InvoicesPage() {
 
   const submitStatusChange = async (newStatus: string) => {
     if (!selectedInvoice) return;
+    if (newStatus === 'paid') {
+      setIsStatusDialogOpen(false);
+      handleMarkAsPaid(selectedInvoice);
+      return;
+    }
 
     try {
       const updateData: any = { status: newStatus };
@@ -672,18 +676,11 @@ export default function InvoicesPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-          <p style={{ color: '#939ea9' }}>Loading invoices...</p>
-        </div>
-      </div>
-    );
+    return <TableDirectorySkeleton />;
   }
 
   return (
-    <div className="workspace-page space-y-6 animate-fade-in">
+    <div className="workspace-page reference-invoices space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
@@ -691,11 +688,12 @@ export default function InvoicesPage() {
           <p className="text-green-muted text-lg">Track invoiced revenue, collections, and outstanding balances.</p>
         </div>
         <div className="flex items-center space-x-3 flex-wrap gap-y-2">
+          <span id="overview-controls-invoices"/>
           <Button
             variant="outline"
             onClick={() => fetchInvoices(true)}
             disabled={refreshing}
-            className="border-dashboard-border hover:bg-white/5 text-white"
+            className="reference-secondary border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
             <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
@@ -705,7 +703,7 @@ export default function InvoicesPage() {
             variant="outline"
             onClick={handleExportCSV}
             disabled={isExporting || invoices.length === 0}
-            className="btn-green-secondary"
+            className="reference-secondary btn-green-secondary"
           >
             <FileDown className="w-4 h-4 mr-2" />
             {isExporting ? 'Exporting...' : 'Export CSV'}
@@ -714,26 +712,33 @@ export default function InvoicesPage() {
             variant="outline"
             onClick={handleBulkDownloadPDFs}
             disabled={isExporting || filteredInvoices.length === 0}
-            className="btn-green-secondary"
+            className="reference-secondary btn-green-secondary"
           >
             <Download className="w-4 h-4 mr-2" />
             {isExporting ? 'Downloading...' : 'Download All PDFs'}
           </Button>
-          <Link href="/dashboard/create">
-            <Button className="btn-green-primary green-glow">
+          <Button asChild className="btn-green-primary green-glow">
+            <Link href="/dashboard/create">
               <Plus className="w-4 h-4 mr-2" />
               Create Invoice
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
 
       <RuneyPageOverview kind="invoices" records={invoices} />
 
-      {/* Filters */}
+      {/* Invoices List */}
       <Card className="linear-card">
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row gap-4">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center">
+            <FileText className="w-5 h-5 mr-2 text-green-primary" />
+            {filteredInvoices.length} Invoice{filteredInvoices.length !== 1 ? 's' : ''}
+          </CardTitle>
+          <CardDescription className="text-green-muted">
+            {statusFilter !== 'all' ? `Filtered by ${statusConfig[statusFilter as keyof typeof statusConfig]?.label} status` : 'All invoices'}
+          </CardDescription>
+          <div className="reference-invoice-filters"><div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-green-muted w-4 h-4" />
@@ -760,20 +765,7 @@ export default function InvoicesPage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Invoices List */}
-      <Card className="linear-card">
-        <CardHeader>
-          <CardTitle className="text-white flex items-center">
-            <FileText className="w-5 h-5 mr-2 text-green-primary" />
-            {filteredInvoices.length} Invoice{filteredInvoices.length !== 1 ? 's' : ''}
-          </CardTitle>
-          <CardDescription className="text-green-muted">
-            {statusFilter !== 'all' ? `Filtered by ${statusConfig[statusFilter as keyof typeof statusConfig]?.label} status` : 'All invoices'}
-          </CardDescription>
+          </div></div>
         </CardHeader>
         <CardContent>
           {filteredInvoices.length === 0 ? (
@@ -785,12 +777,12 @@ export default function InvoicesPage() {
                   ? 'Try adjusting your search or filter criteria'
                   : 'Create your first invoice to get started'}
               </p>
-              <Link href="/dashboard/create">
-                <Button className="btn-green-primary">
+              <Button asChild className="btn-green-primary">
+                <Link href="/dashboard/create">
                   <Plus className="w-4 h-4 mr-2" />
                   Create Invoice
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           ) : (
             <div className="space-y-4">
@@ -805,10 +797,10 @@ export default function InvoicesPage() {
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <p className="font-semibold text-white text-lg">{invoice.invoiceNumber || '---'}</p>
+                        <p className="font-semibold text-white text-lg">{invoice.clientName || 'No Client'}</p>
                         {getStatusBadge(invoice.status)}
                       </div>
-                      <p className="text-green-muted">{invoice.clientName || 'No Client'}</p>
+                      <p className="text-xs text-green-muted">{invoice.invoiceNumber || '---'}</p>
                       <div className="flex min-w-0 items-center gap-3 text-sm text-green-muted mt-1">
                         <span className="flex items-center">
                           <Calendar className="w-3 h-3 mr-1" />
@@ -849,15 +841,14 @@ export default function InvoicesPage() {
                   <div className="flex flex-wrap items-center gap-4">
                     <div className="text-right">
                       <p className="font-bold text-white text-xl flex items-center">
-                        <DollarSign className="w-4 h-4 mr-1" />
-                        {formatCurrency(invoice.amount)}
+                          {formatCurrency(invoice.amount, invoice.clientCurrency)}
                       </p>
                       <p className="text-sm text-green-muted">
                         Due {formatDate(invoice.dueDate, 'MMM dd')}
                       </p>
                     </div>
                     
-                    <div className="flex space-x-1">
+                    <div className="flex items-center gap-1">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -866,7 +857,7 @@ export default function InvoicesPage() {
                         title="Download Branded PDF"
                       >
                         <Download className="w-4 h-4" />
-                      </Button>
+                      </Button><details className="reference-row-actions"><summary aria-label={`Actions for ${invoice.invoiceNumber}`}>•••</summary><div>
 
                       <Button
                         variant="ghost"
@@ -931,7 +922,7 @@ export default function InvoicesPage() {
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
-                    </div>
+</div></details>                    </div>
                   </div>
                 </div>
               ))}
@@ -1000,7 +991,7 @@ export default function InvoicesPage() {
               <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/20">
                 <div className="flex justify-between items-center">
                   <span className="text-green-muted">Invoice Amount:</span>
-                  <span className="text-white font-bold text-lg">${formatCurrency(selectedInvoice.amount)}</span>
+                  <span className="text-white font-bold text-lg">{formatCurrency(selectedInvoice.amount, selectedInvoice.clientCurrency)}</span>
                 </div>
               </div>
             )}

@@ -1,11 +1,15 @@
 import { PrismaClient } from '@prisma/client';
 
-function configuredDatasourceUrl() {
-  const raw = process.env.DATABASE_URL;
+export function configuredDatasourceUrl(raw = process.env.DATABASE_URL, requestedLimit = process.env.PRISMA_CONNECTION_LIMIT) {
   if (!raw) return undefined;
   try {
     const url = new URL(raw);
-    const requested = Number.parseInt(process.env.PRISMA_CONNECTION_LIMIT || '25', 10);
+    // Neon's modern pooler supports named prepared statements. Legacy mode
+    // disables their cache and adds transaction round trips to ordinary reads.
+    if (url.hostname.endsWith('.neon.tech') && url.hostname.includes('-pooler.')) {
+      url.searchParams.delete('pgbouncer');
+    }
+    const requested = Number.parseInt(requestedLimit || '25', 10);
     const limit = Number.isFinite(requested) ? Math.max(1, Math.min(50, requested)) : 25;
     if (!url.searchParams.has('connection_limit')) url.searchParams.set('connection_limit', String(limit));
     if (!url.searchParams.has('pool_timeout')) url.searchParams.set('pool_timeout', '15');

@@ -1,12 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { DESIGN_STYLES } from '../../components/invoices/config/styleConfig';
 import { INVOICE_TYPES } from '../../components/invoices/config/templateConfig';
+import { readFile } from 'node:fs/promises';
+
+function fixtureAddress(index: number) {
+  return `198.18.${Math.floor(index / 250)}.${index % 250 + 1}`;
+}
 
 test.describe('SmartInvoice Access & PDF Quality Gate', () => {
   test('guest can open invoice builder without signing in and without horizontal overflow at 360px, 768px, 1440px', async ({ page }) => {
     await page.goto('/dashboard/create');
     await expect(page).toHaveURL(/\/dashboard\/create/);
-    await expect(page.locator('body')).toContainText(/Create New Invoice/i);
+    await expect(page.getByLabel('Client name', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Item 1 description', { exact: true })).toBeVisible();
 
     for (const vp of [
       { width: 360, height: 800 },
@@ -55,7 +61,9 @@ test.describe('SmartInvoice Access & PDF Quality Gate', () => {
 
     for (const style of DESIGN_STYLES) {
       for (const invType of INVOICE_TYPES) {
+        // Independent local fixture identities keep the full matrix separate from quota tests.
         const res = await request.post('/api/invoices/preview', {
+          headers: { 'x-forwarded-for': fixtureAddress(verifiedCount) },
           data: {
             invoiceType: invType.id,
             theme: style.id,
@@ -112,8 +120,9 @@ test.describe('SmartInvoice Access & PDF Quality Gate', () => {
       amount: 251,
     }));
 
-    for (const currency of ['$', '€', '£', '₹', '¥']) {
+    for (const [index, currency] of Array.from(['$', '€', '£', '₹', '¥'].entries())) {
       const res = await request.post('/api/invoices/preview', {
+        headers: { 'x-forwarded-for': fixtureAddress(500 + index) },
         data: {
           invoiceType: 'tax',
           theme: 'apple',
@@ -140,8 +149,72 @@ test.describe('SmartInvoice Access & PDF Quality Gate', () => {
       const body = await res.body();
       const pdfText = body.toString('latin1');
       expect(body.subarray(0, 4).toString()).toBe('%PDF');
-      expect(pdfText).toContain('Page 1 of');
+      expect((pdfText.match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThan(1);
     }
+  });
+
+  test('anonymous PDF preview quota returns a retry interval after ten requests', async ({ request }) => {
+    for (let index = 0; index < 11; index++) {
+      const response = await request.post('/api/invoices/preview', {
+        headers: { 'x-forwarded-for': fixtureAddress(550) },
+        data: { items: [{ description: 'Invalid amount', quantity: 1, rate: -1 }] },
+      });
+      expect(response.status()).toBe(index < 10 ? 400 : 429);
+      if (index === 10) expect(Number(response.headers()['retry-after'])).toBeGreaterThan(0);
+    }
+  });
+
+  test('guest signature uses a loaded local font and the editor downloads a PDF', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    const fontResponses: string[] = [];
+    const externalFonts: string[] = [];
+    page.on('response', response => {
+      if (response.ok() && /\.(woff2?|ttf)(?:\?|$)/.test(response.url())) fontResponses.push(response.url());
+    });
+    page.on('request', request => {
+      if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) externalFonts.push(request.url());
+    });
+    await page.goto('/dashboard/create');
+    const closePanel = page.getByLabel('Close invoice panel', { exact: true });
+    if (await closePanel.isVisible()) await closePanel.click();
+    for (const [field, value] of [
+      ['Business name', 'Verification Studio'],
+      ['Client name', 'PDF Verification'],
+      ['Client email', 'pdf@example.invalid'],
+      ['Item 1 description', 'Local signature verification'],
+      ['Item 1 price', '125'],
+    ]) await page.getByLabel(field, { exact: true }).fill(value);
+    const addSignature = page.getByRole('button', { name: 'Signature', exact: true });
+    await addSignature.evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await addSignature.click();
+    await expect(page.getByLabel('Signatory name', { exact: true })).toBeVisible();
+    await page.getByLabel('Signatory name', { exact: true }).fill('Studio North');
+    const signature = page.getByLabel('Signature of Studio North', { exact: true });
+    await expect(signature).toBeVisible();
+    const loadedFont = await signature.evaluate(async node => {
+      const family = getComputedStyle(node).fontFamily;
+      await document.fonts.load('48px ' + family, 'Studio North');
+      await document.fonts.ready;
+      return { family, loaded: document.fonts.check('48px ' + family, 'Studio North') };
+    });
+    expect(loadedFont.family).toContain('__');
+    expect(loadedFont.loaded).toBe(true);
+    expect(fontResponses.some(url => url.includes('/_next/static/media/'))).toBe(true);
+    expect(externalFonts).toEqual([]);
+    await signature.screenshot({ path: testInfo.outputPath('local-signature.png') });
+    await page.screenshot({ path: testInfo.outputPath('guest-editor.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 60000 }),
+      page.locator('.invoice-action-primary').click(),
+    ]);
+    expect(await download.failure()).toBeNull();
+    const file = testInfo.outputPath('guest-invoice.pdf');
+    await download.saveAs(file);
+    const bytes = await readFile(file);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(bytes.length).toBeGreaterThan(1000);
+    await testInfo.attach('local-signature', { path: testInfo.outputPath('local-signature.png'), contentType: 'image/png' });
+    await testInfo.attach('guest-invoice', { path: file, contentType: 'application/pdf' });
   });
 
   test('unauthenticated mutations and cron endpoints fail closed with 401', async ({ request }) => {

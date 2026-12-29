@@ -14,6 +14,7 @@ export interface InvoiceItem {
 }
 
 export interface InvoiceData {
+  invoiceTitle?: string;
   invoiceNumber: string;
   date: string;
   dueDate: string;
@@ -38,13 +39,21 @@ export interface InvoiceData {
   signatureName?: string;
   showSignature?: boolean;
   paymentLink?: string;
+  paymentMethod?: string;
+  paymentNotes?: string;
   companyName?: string;
+  headerCoverPosition?: number;
   companyAddress?: string;
   companyGST?: string;
   companyEmail?: string;
   companyPhone?: string;
   companyWebsite?: string;
   companyLogo?: string;
+  documentFont?: typeof import('./invoice-customize-config').INVOICE_FONTS[number];
+  headerCover?: 'default' | 'none' | 'landscape' | 'midnight' | 'floral' | 'meadow' | 'custom';
+  headerCoverImage?: string;
+  logoSize?: number;
+  pageBackground?: string;
   invoiceStatus?: 'PAID' | 'DUE' | 'OVERDUE' | 'PENDING';
   theme?: string;
   customColors?: {
@@ -337,7 +346,7 @@ export class PremiumPDFGenerator {
     const font = this.colors.serif ? 'times' : 'helvetica';
     const contentW = this.pageWidth - this.margin * 2;
     const currency = this.safeCurrencySymbol(invoiceData.clientCurrency);
-    const typeLabel = TYPE_LABELS[invoiceData.invoiceType || 'sales'] || 'INVOICE';
+    const typeLabel = invoiceData.invoiceTitle || TYPE_LABELS[invoiceData.invoiceType || 'sales'] || 'INVOICE';
     const isAmazon = invoiceData.theme === 'amazon';
 
     // Top Accent Strip

@@ -20,6 +20,7 @@ export interface Client {
   currency: string;
   totalInvoices?: number;
   totalAmount?: number;
+  totalPaid?: number;
   lastInvoiceDate?: string;
   isActive: boolean;
   createdAt: string;
@@ -264,4 +265,4 @@ export interface FilterParams {
   dateTo?: string;
   clientId?: string;
   search?: string;
-} 
+}

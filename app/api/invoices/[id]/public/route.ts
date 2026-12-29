@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { storedInvoicePresentation } from '@/lib/invoice-presentation';
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const ip = getClientIp(req);
     const rl = checkRateLimit(`public:invoice:${ip}`, 60, 60 * 1000);

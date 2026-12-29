@@ -198,15 +198,19 @@ describe('Security & reliability audit regressions', () => {
     }
   });
 
-  it('middleware allows /dashboard/create for guests and rewrites other /dashboard/* routes to /coming-soon', async () => {
+  it('middleware allows guest invoice creation and redirects protected routes to login with the destination', async () => {
     const { middleware } = await import('../../middleware');
 
     const createRes = await middleware(new NextRequest('http://localhost/dashboard/create'));
     expect(createRes.headers.get('location')).toBeNull();
     expect(createRes.headers.get('x-middleware-rewrite')).toBeNull();
 
-    const invoicesRes = await middleware(new NextRequest('http://localhost/dashboard/invoices'));
-    expect(invoicesRes.headers.get('location')).toBeNull();
-    expect(invoicesRes.headers.get('x-middleware-rewrite')).toBe('http://localhost/coming-soon');
+    for (const path of ['/dashboard', '/dashboard/invoices?status=overdue', '/dashboard/projects', '/dashboard/settings/team']) {
+      const response = await middleware(new NextRequest('http://localhost' + path));
+      const target = new URL(response.headers.get('location')!);
+      expect(target.pathname).toBe('/auth/login');
+      expect(target.searchParams.get('redirect')).toBe(path);
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    }
   });
 });

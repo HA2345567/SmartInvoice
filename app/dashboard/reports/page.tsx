@@ -1,4 +1,5 @@
 'use client';
+import {InlineRowsSkeleton} from '@/components/ui/dashboard-skeletons';
 
 import RuneyReportOverview from '../components/RuneyReportOverview';
 
@@ -369,12 +370,7 @@ function AccountingReports() {
         {/* Profit & Loss Statement */}
         <TabsContent value="profit-loss" className="space-y-6">
           {loading ? (
-            <div className="flex items-center justify-center min-h-[380px]">
-              <div className="text-center">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-                <p style={{ color: '#939ea9' }}>Calculating Profit & Loss statement...</p>
-              </div>
-            </div>
+            <InlineRowsSkeleton />
           ) : profitLoss ? (
             <>
               {/* Summary Cards */}
@@ -556,12 +552,7 @@ function AccountingReports() {
         {/* Balance Sheet */}
         <TabsContent value="balance-sheet" className="space-y-6">
           {loading ? (
-            <div className="flex items-center justify-center min-h-[380px]">
-              <div className="text-center">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-                <p style={{ color: '#939ea9' }}>Balancing assets and liabilities...</p>
-              </div>
-            </div>
+            <InlineRowsSkeleton />
           ) : balanceSheet ? (
             <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
               <CardHeader className="border-b border-white/5 pb-4">
@@ -653,12 +644,7 @@ function AccountingReports() {
         {/* Cash Flow */}
         <TabsContent value="cash-flow" className="space-y-6">
           {loading ? (
-            <div className="flex items-center justify-center min-h-[380px]">
-              <div className="text-center">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-                <p style={{ color: '#939ea9' }}>Aggregating operating cash flows...</p>
-              </div>
-            </div>
+            <InlineRowsSkeleton />
           ) : cashFlow ? (
             <Card className="bg-dashboard-surface border-dashboard-border rounded-lg">
               <CardHeader className="border-b border-white/5 pb-4">

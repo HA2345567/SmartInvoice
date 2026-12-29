@@ -1,29 +1,11 @@
 import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import {expenseInput} from '@/lib/expense-input';
 import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { prisma } from '@/lib/prisma';
 
-const safeReceiptUrl = z.string().trim().max(2048).refine(
-  (v) => /^https?:\/\//i.test(v) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(v),
-  'Invalid receipt URL'
-);
-
-const CreateExpenseSchema = z.object({
-  description: z.string().trim().min(1).max(500),
-  amount: z.coerce.number().finite().positive().max(1_000_000_000),
-  date: z.string().trim().max(40).optional(),
-  category: z.string().trim().max(100).optional(),
-  subcategory: z.string().trim().max(100).nullable().optional(),
-  vendor: z.string().trim().max(200).nullable().optional(),
-  paymentMethod: z.string().trim().max(64).nullable().optional(),
-  receiptUrl: safeReceiptUrl.nullable().optional().or(z.literal('')),
-  notes: z.string().trim().max(2000).nullable().optional(),
-  isRecurring: z.boolean().optional(),
-  recurringFrequency: z.string().trim().max(40).nullable().optional(),
-  aiCategorized: z.boolean().optional(),
-  currency: z.string().trim().min(1).max(10).optional(),
-});
+const CreateExpenseSchema = expenseInput;
 
 const UpdateExpenseSchema = CreateExpenseSchema.extend({
   id: z.string().trim().min(1).max(80),
@@ -87,6 +69,8 @@ function transformExpense(data: any): any {
     subcategory: data.subcategory,
     vendor: data.vendor,
     paymentMethod: data.paymentMethod,
+    projectId: data.projectId,
+    vendorDomain: data.vendorDomain,
     receiptUrl: data.receiptUrl,
     notes: data.notes,
     isRecurring: data.isRecurring,
@@ -161,13 +145,18 @@ async function POSTHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const raw = await request.json().catch(() => null);
+    const text = await request.text();
+    if (Buffer.byteLength(text) > 1600000) return NextResponse.json({error:'Expense request is too large'},{status:413});
+    let raw: unknown; try { raw = JSON.parse(text); } catch { raw = null; }
     const parsed = CreateExpenseSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid expense data' }, { status: 400 });
     }
     const data = parsed.data;
     const amount = data.amount;
+    if (data.projectId && !await prisma.project.findFirst({where:{id:data.projectId,userId:user.id},select:{id:true}})) {
+      return NextResponse.json({error:'Project not found in this workspace'},{status:400});
+    }
 
     const autoCategory = categorizeExpense(data.description, data.vendor || undefined);
     const category = data.category || autoCategory.category;
@@ -183,6 +172,8 @@ async function POSTHandler(request: NextRequest) {
         category,
         subcategory: subcategory || null,
         vendor: data.vendor || null,
+        projectId: data.projectId || null,
+        vendorDomain: data.vendorDomain || null,
         paymentMethod: data.paymentMethod || null,
         receiptUrl: data.receiptUrl || null,
         notes: data.notes || null,
@@ -216,13 +207,18 @@ async function PUTHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const raw = await request.json().catch(() => null);
+    const text = await request.text();
+    if (Buffer.byteLength(text) > 1600000) return NextResponse.json({error:'Expense request is too large'},{status:413});
+    let raw: unknown; try { raw = JSON.parse(text); } catch { raw = null; }
     const parsed = UpdateExpenseSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid expense data' }, { status: 400 });
     }
     const data = parsed.data;
     const amount = data.amount;
+    if (data.projectId && !await prisma.project.findFirst({where:{id:data.projectId,userId:user.id},select:{id:true}})) {
+      return NextResponse.json({error:'Project not found in this workspace'},{status:400});
+    }
 
     const existing = await prisma.expense.findFirst({
       where: { id: data.id, userId: user.id },
@@ -243,6 +239,10 @@ async function PUTHandler(request: NextRequest) {
         subcategory: data.subcategory !== undefined ? (data.subcategory || null) : existing.subcategory,
         date: data.date ?? existing.date,
         vendor: data.vendor !== undefined ? (data.vendor || null) : existing.vendor,
+        projectId: data.projectId !== undefined ? (data.projectId || null) : existing.projectId,
+        vendorDomain: data.vendorDomain !== undefined ? (data.vendorDomain || null) : existing.vendorDomain,
+        paymentMethod: data.paymentMethod !== undefined ? (data.paymentMethod || null) : existing.paymentMethod,
+        receiptUrl: data.receiptUrl !== undefined ? (data.receiptUrl || null) : existing.receiptUrl,
         notes: data.notes !== undefined ? (data.notes || null) : existing.notes,
         isRecurring: data.isRecurring ?? existing.isRecurring ?? false,
         recurringFrequency: data.recurringFrequency !== undefined ? (data.recurringFrequency || null) : existing.recurringFrequency,

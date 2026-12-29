@@ -1,4 +1,7 @@
 'use client';
+import {CardGridSkeleton} from '@/components/ui/dashboard-skeletons';
+import {useQuickCreate} from '@/hooks/use-quick-create';
+import {calculateProposalFinancials} from '@/lib/proposal-financials';
 import RuneyPageOverview from '../components/RuneyPageOverview';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -99,6 +102,7 @@ export default function ProposalsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  useQuickCreate('/dashboard/proposals',()=>{resetForm();setIsAddDialogOpen(true);});
   const [saving, setSaving] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -262,8 +266,8 @@ export default function ProposalsPage() {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch('/api/proposals', {
-        method: 'PUT',
+      const response = await fetch(status === 'sent' ? `/api/proposals/${encodeURIComponent(id)}/send` : '/api/proposals', {
+        method: status === 'sent' ? 'POST' : 'PUT',
         headers,
         credentials: 'include',
         body: JSON.stringify({ id, status }),
@@ -276,12 +280,13 @@ export default function ProposalsPage() {
         });
         fetchProposals();
       } else {
-        throw new Error('Failed to update proposal');
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'Failed to update proposal');
       }
     } catch (error) {
       toast({
         title: 'Error',
-        description: 'Failed to update proposal',
+        description: error instanceof Error ? error.message : 'Failed to update proposal',
         variant: 'destructive',
       });
     }
@@ -360,11 +365,7 @@ export default function ProposalsPage() {
   };
 
   const calculateTotal = () => {
-    const subtotal = formData.items.reduce((sum, item) => sum + ((item.quantity || 0) * (item.rate || 0)), 0);
-    const discount = formData.discountRate ? (subtotal * formData.discountRate) / 100 : 0;
-    const afterDiscount = subtotal - discount;
-    const tax = formData.taxRate ? (afterDiscount * formData.taxRate) / 100 : 0;
-    return afterDiscount + tax;
+    try{return calculateProposalFinancials(formData.items,formData).financials.amount;}catch{return 0;}
   };
 
   const getStatusColor = (status: string) => {
@@ -415,18 +416,11 @@ export default function ProposalsPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-          <p style={{ color: '#939ea9' }}>Loading proposals...</p>
-        </div>
-      </div>
-    );
+    return <CardGridSkeleton />;
   }
 
   return (
-    <div className="workspace-page space-y-6">
+    <div className="workspace-page reference-proposals space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
@@ -447,11 +441,12 @@ export default function ProposalsPage() {
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
+          <span id="overview-controls-proposals"/>
           <Button
             variant="outline"
             onClick={() => fetchProposals(true)}
             disabled={refreshing}
-            className="border-dashboard-border hover:bg-white/5 text-white"
+            className="reference-secondary border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
             <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
@@ -476,7 +471,7 @@ export default function ProposalsPage() {
               </Button>
             </DialogTrigger>
 
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ background: '#1c1c1f', border: '1px solid #3b424a' }}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ background: '#262626', border: '1px solid #3b424a' }}>
               <DialogHeader>
                 <DialogTitle className="text-white">Create Proposal</DialogTitle>
                 <DialogDescription style={{ color: '#939ea9' }}>
@@ -485,14 +480,14 @@ export default function ProposalsPage() {
               </DialogHeader>
 
               <div className="space-y-4 py-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Name *</Label>
                     <Input
-                      value={formData.clientName}
+                      aria-label="Client name" value={formData.clientName}
                       onChange={(e) => setFormData({ ...formData, clientName: e.target.value })}
                       className="h-12 text-white"
-                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                      style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                       placeholder="Client name"
                     />
                   </div>
@@ -500,10 +495,10 @@ export default function ProposalsPage() {
                     <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Email *</Label>
                     <Input
                       type="email"
-                      value={formData.clientEmail}
+                      aria-label="Client email" value={formData.clientEmail}
                       onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
                       className="h-12 text-white"
-                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                      style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                       placeholder="client@example.com"
                     />
                   </div>
@@ -512,10 +507,10 @@ export default function ProposalsPage() {
                 <div className="space-y-2">
                   <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Proposal Title *</Label>
                   <Input
-                    value={formData.title}
+                    aria-label="Proposal title" value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     className="h-12 text-white"
-                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                    style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     placeholder="e.g., Website Redesign Project"
                   />
                 </div>
@@ -523,10 +518,10 @@ export default function ProposalsPage() {
                 <div className="space-y-2">
                   <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Client Company</Label>
                   <Input
-                    value={formData.clientCompany}
+                    aria-label="Client company" value={formData.clientCompany}
                     onChange={(e) => setFormData({ ...formData, clientCompany: e.target.value })}
                     className="h-12 text-white"
-                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                    style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     placeholder="e.g., Acme Corp"
                   />
                 </div>
@@ -547,43 +542,47 @@ export default function ProposalsPage() {
                     </Button>
                   </div>
                   {formData.items.map((item, index) => (
-                    <div key={index} className="grid grid-cols-12 gap-2 items-center">
-                      <div className="col-span-6">
+                    <div key={index} className="grid grid-cols-12 gap-2 items-center rounded-xl border border-white/10 p-3 sm:rounded-none sm:border-0 sm:p-0">
+                      <div className="col-span-12 sm:col-span-6">
                         <Input
                           placeholder="Item description"
+                          aria-label={`Item ${index + 1} description`}
                           value={item.description}
                           onChange={(e) => updateItem(index, 'description', e.target.value)}
                           className="h-10 text-white"
-                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                          style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
-                      <div className="col-span-2">
+                      <div className="col-span-4 sm:col-span-2">
                         <Input
                           type="number"
                           placeholder="Qty"
+                          aria-label={`Item ${index + 1} quantity`}
                           value={item.quantity}
                           onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
                           className="h-10 text-white"
-                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                          style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
-                      <div className="col-span-3">
+                      <div className="col-span-6 sm:col-span-3">
                         <Input
                           type="number"
                           placeholder="Rate"
+                          aria-label={`Item ${index + 1} rate`}
                           value={item.rate}
                           onChange={(e) => updateItem(index, 'rate', parseFloat(e.target.value) || 0)}
                           className="h-10 text-white"
-                          style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                          style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                         />
                       </div>
-                      <div className="col-span-1 flex justify-center">
+                      <div className="col-span-2 sm:col-span-1 flex justify-center">
                         {formData.items.length > 1 && (
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => removeItem(index)}
+                            aria-label={`Remove item ${index + 1}`}
                             className="text-red-400 hover:text-red-300 p-1"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -594,41 +593,41 @@ export default function ProposalsPage() {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Validity (Days)</Label>
                     <Input
                       type="number"
-                      value={formData.validDays}
+                      aria-label="Validity days" value={formData.validDays}
                       onChange={(e) => setFormData({ ...formData, validDays: parseInt(e.target.value) || 30 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                      style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Tax Rate (%)</Label>
                     <Input
                       type="number"
-                      value={formData.taxRate}
+                      aria-label="Tax rate percentage" value={formData.taxRate}
                       onChange={(e) => setFormData({ ...formData, taxRate: parseFloat(e.target.value) || 0 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                      style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Discount (%)</Label>
                     <Input
                       type="number"
-                      value={formData.discountRate}
+                      aria-label="Discount percentage" value={formData.discountRate}
                       onChange={(e) => setFormData({ ...formData, discountRate: parseFloat(e.target.value) || 0 })}
                       className="h-12 text-white"
-                      style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                      style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     />
                   </div>
                 </div>
 
                 {/* Total Preview */}
-                <div className="p-3 rounded-lg flex justify-between items-center" style={{ background: '#1f2024', border: '1px solid #3b424a' }}>
+                <div className="p-3 rounded-lg flex justify-between items-center" style={{ background: '#303030', border: '1px solid #3b424a' }}>
                   <span className="text-sm font-bold text-white">Estimated Total:</span>
                   <span className="text-lg font-bold" style={{ color: '#d4d4d8' }}>
                     {formatCurrency(calculateTotal(), formData.currency)}
@@ -641,7 +640,7 @@ export default function ProposalsPage() {
                     value={formData.terms}
                     onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
                     className="text-white"
-                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                    style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     rows={2}
                     placeholder="Payment terms, revisions policy, milestones..."
                   />
@@ -653,7 +652,7 @@ export default function ProposalsPage() {
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     className="text-white"
-                    style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
+                    style={{ background: '#303030', border: '1px solid #3b424a', borderRadius: '8px' }}
                     rows={2}
                     placeholder="Internal notes or special instructions..."
                   />
@@ -692,7 +691,7 @@ export default function ProposalsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-12 pl-10 text-white"
-            style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
+            style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}
             placeholder="Search proposals by title, client, or number..."
           />
         </div>
@@ -700,7 +699,7 @@ export default function ProposalsPage() {
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
           className="h-10 w-full min-w-0 px-3 text-white sm:w-auto sm:min-w-[180px]"
-          style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
+          style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}
         >
           <option value="all">All Statuses</option>
           <option value="draft">Draft</option>
@@ -713,17 +712,18 @@ export default function ProposalsPage() {
       </div>
 
       {/* Proposals List */}
-      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
+      <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardContent className="p-0">
           {filteredProposals.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileText className="w-12 h-12 mb-4" style={{ color: '#3b424a' }} />
-              <p className="text-lg font-bold text-white">No proposals found</p>
+            <div className="runey-empty">
+              <span className="runey-empty-icon"><FileText/></span>
+              <h2>{proposals.length ? 'No matching proposals' : 'No proposals yet'}</h2>
               <p className="text-sm" style={{ color: '#939ea9' }}>
                 {searchQuery || selectedStatus !== 'all'
                   ? 'No proposals match your current filters.'
                   : 'Create your first proposal to start winning more business.'}
               </p>
+              {!proposals.length && <button onClick={()=>setIsAddDialogOpen(true)} className="runey-primary"><Plus className="h-4 w-4"/>Create Proposal</button>}
             </div>
           ) : (
             <div className="divide-y" style={{ borderColor: '#3b424a' }}>
@@ -788,6 +788,7 @@ export default function ProposalsPage() {
                             <span className="text-xs" style={{ color: '#939ea9' }}>
                               for {proposal.clientName}
                             </span>
+                            {proposal.acceptedAt && <span className="text-xs text-zinc-400">Client accepted {new Date(proposal.acceptedAt).toLocaleString()}</span>}
                             {isExpired && (
                               <Badge
                                 variant="outline"

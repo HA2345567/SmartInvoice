@@ -193,7 +193,7 @@ const ExpenseScanOutputSchema = z.object({
         amount: z.number(),
     })).default([]),
     confidence: z.number().min(0).max(1).default(0.8),
-    field_confidence: z.record(z.number()).default({}),
+    field_confidence: z.record(z.string(), z.number()).default({}),
     security_flag: z.string().nullable().optional(),
 });
 

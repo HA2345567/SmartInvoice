@@ -1,9 +1,12 @@
 import {withWorkspaceAccess} from '@/lib/workspace-access';
 import {z} from 'zod';
-import {invoiceTotals} from '@/lib/invoice-validation';
+import {calculateProposalFinancials,PROPOSAL_FINANCIAL_KIND,readProposalFinancials,storedProposalFinancials,withProposalFinancials,writeProposalFinancials,ProposalFinancialConflictError} from '@/lib/proposal-financials';
 import { NextRequest, NextResponse } from 'next/server';
 import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { prisma } from '@/lib/prisma';
+import {assignDocumentNumber} from '@/lib/document-numbering';
+import {PROPOSAL_FINANCIAL_PREFIX} from '@/lib/workspace-internal-records';
+import {proposalFinancialRecordId} from '@/lib/proposal-financials';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -71,6 +74,7 @@ function transformProposal(data: any): any {
     clientCompany: data.clientCompany || '',
     clientAddress: data.clientAddress || '',
     amount: Number(data.amount || 0),
+    currency:'USD',taxRate:data.taxRate??0,discountRate:data.discountRate??0,subtotal:data.subtotal??Number(data.amount||0),taxAmount:data.taxAmount??0,discountAmount:data.discountAmount??0,
     status: data.status || 'draft',
     date: data.date || (data.createdAt ? data.createdAt.split('T')[0] : new Date().toISOString().split('T')[0]),
     validUntil,
@@ -96,15 +100,18 @@ async function GETHandler(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const statusFilter = searchParams.get('status');
 
-    const proposals = await prisma.proposal.findMany({
-      where: {
-        userId: user.id,
-        ...(statusFilter && statusFilter !== 'all' ? { status: statusFilter } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const transformed = proposals.map(transformProposal);
+    const {proposals,records}=await prisma.$transaction(async tx=>{
+      const proposals=await tx.proposal.findMany({where:{userId:user.id,...(statusFilter&&statusFilter!=='all'?{status:statusFilter}:{})},orderBy:{createdAt:'desc'}});
+      const records=await tx.workspaceRecord.findMany({where:{userId:user.id,OR:[{kind:'proposal-acceptance'},{kind:PROPOSAL_FINANCIAL_KIND,id:{startsWith:PROPOSAL_FINANCIAL_PREFIX}}]},select:{kind:true,id:true,data:true}});
+      return {proposals,records};
+    },{isolationLevel:'RepeatableRead',timeout:15000});
+    const acceptedByProposal=new Map<string,string>(),financialsByProposal=new Map<string,any>();
+    for(const record of records){
+      if(record.kind===PROPOSAL_FINANCIAL_KIND){financialsByProposal.set(record.id.slice(PROPOSAL_FINANCIAL_PREFIX.length),storedProposalFinancials(record.data));continue;}
+      const data=record.data as {proposalId?:unknown;acceptedAt?:unknown};
+      if(typeof data?.proposalId==='string'&&typeof data.acceptedAt==='string')acceptedByProposal.set(data.proposalId,data.acceptedAt);
+    }
+    const transformed=proposals.map(proposal=>({...transformProposal(withProposalFinancials(proposal,financialsByProposal.get(proposal.id)||null)),acceptedAt:acceptedByProposal.get(proposal.id)||null}));
     const total = transformed.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const count = transformed.length;
     const accepted = transformed.filter((p: any) => p.status === 'accepted').length;
@@ -157,20 +164,19 @@ async function POSTHandler(request: NextRequest) {
       );
     }
 
-    const parsed=z.object({title:z.string().trim().min(1).max(300),clientName:z.string().trim().min(1).max(200),clientEmail:z.string().trim().email().max(320),status:z.enum(['draft','sent','accepted','declined']).optional()}).parse(data);
+    const parsed=z.object({title:z.string().trim().min(1).max(300),clientName:z.string().trim().min(1).max(200),clientEmail:z.string().trim().email().max(320),status:z.enum(['draft','sent','accepted','declined']).optional(),currency:z.literal('USD').optional()}).parse(data);
     Object.assign(data,parsed);
-    const computed=invoiceTotals({...data,clientCurrency:'USD',taxRate:0,discountRate:0});
-    const validatedItems=computed.items,amount=computed.amount;
+    const {items:validatedItems,financials}=calculateProposalFinancials(data.items,data);
+    const amount=financials.amount;
     const validUntilDays=z.coerce.number().int().min(1).max(3650).parse(data.validDays||data.validUntilDays||30);
-    const proposalNumber = data.proposalNumber || data.proposalNum || `PROP-${Date.now().toString().slice(-6)}`;
     const aiSummary = data.aiSummary || generateAISummary(data.title, data.clientName, validatedItems, amount);
     const aiSuggestions = generateAISuggestions(data.clientName, validatedItems, amount, validUntilDays);
     const now = new Date().toISOString();
 
-    const created = await prisma.proposal.create({
+    const created = await prisma.$transaction(async tx=>{const proposal=await tx.proposal.create({
       data: {
         userId: user.id,
-        proposalNumber,
+        proposalNumber:await assignDocumentNumber(tx,user.id,'proposal',data.proposalNumber||data.proposalNum),
         title: data.title,
         clientName: data.clientName,
         clientEmail: data.clientEmail.toLowerCase(),
@@ -188,7 +194,7 @@ async function POSTHandler(request: NextRequest) {
         createdAt: now,
         updatedAt: now,
       },
-    });
+    });await writeProposalFinancials(tx,user.id,proposal.id,financials);return withProposalFinancials(proposal,financials);},{timeout:15000});
 
     return NextResponse.json({
       success: true,
@@ -197,6 +203,7 @@ async function POSTHandler(request: NextRequest) {
     });
   } catch (error) {
     if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
+    if((error as any)?.code==='P2002')return NextResponse.json({error:'Proposal number already exists'},{status:409});
     console.error('Create proposal error:', error);
     return NextResponse.json(
       {
@@ -218,43 +225,30 @@ async function PUTHandler(request: NextRequest) {
     if (!data.id) {
       return NextResponse.json({ error: 'Proposal ID is required' }, { status: 400 });
     }
+    data.id=z.string().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/).parse(data.id);
 
-    const current = await prisma.proposal.findFirst({
-      where: { id: data.id, userId: user.id },
-    });
-
-    if (!current) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
-    }
-
-    const now = new Date().toISOString();
-    let newItems = current.items;
-    let newAmount = current.amount;
-
-    if (data.items) {
-      const computed=invoiceTotals({items:data.items,clientCurrency:'USD',taxRate:0,discountRate:0});
-      newItems=computed.items as any;
-      newAmount=computed.amount as any;
-    }
-
-    const changes=z.object({title:z.string().trim().min(1).max(300).optional(),clientName:z.string().trim().min(1).max(200).optional(),clientEmail:z.string().trim().email().max(320).optional(),status:z.enum(['draft','sent','accepted','declined']).optional()}).parse(data);
+    const changes=z.object({title:z.string().trim().min(1).max(300).optional(),clientName:z.string().trim().min(1).max(200).optional(),clientEmail:z.string().trim().email().max(320).optional(),status:z.enum(['draft','sent','accepted','declined']).optional(),currency:z.literal('USD').optional()}).parse(data);
     Object.assign(data,changes);
-    const updated = await prisma.proposal.update({
-      where: { id: data.id },
-      data: {
-        status: data.status || current.status,
-        title: data.title || current.title,
-        clientName: data.clientName || current.clientName,
-        clientEmail: data.clientEmail ? data.clientEmail.toLowerCase() : current.clientEmail,
-        clientCompany: data.clientCompany !== undefined ? data.clientCompany : current.clientCompany,
-        clientAddress: data.clientAddress !== undefined ? data.clientAddress : current.clientAddress,
-        items: newItems ?? undefined,
-        amount: newAmount,
-        scope: data.scope !== undefined ? data.scope : current.scope,
-        terms: data.terms !== undefined ? data.terms : current.terms,
-        updatedAt: now,
-      },
-    });
+    const updated=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM proposals WHERE id = ${data.id} AND userid = ${user.id} FOR UPDATE`;
+      const current=await tx.proposal.findFirst({where:{id:data.id,userId:user.id}});
+      if(!current)return null;
+      const previous=await readProposalFinancials(tx,user.id,current.id);
+      const financialEdit=data.items!==undefined||data.taxRate!==undefined||data.discountRate!==undefined;
+      if(financialEdit&&current.status!=='draft')throw new ProposalFinancialConflictError('Only draft proposal amounts can be edited. Create a new proposal to change issued terms.');
+      const computed=financialEdit?calculateProposalFinancials(data.items??(typeof current.items==='string'?JSON.parse(current.items):current.items),data,previous):null;
+      const proposal=await tx.proposal.update({where:{id:current.id},data:{
+        status:data.status||current.status,title:data.title||current.title,clientName:data.clientName||current.clientName,
+        clientEmail:data.clientEmail?data.clientEmail.toLowerCase():current.clientEmail,
+        clientCompany:data.clientCompany!==undefined?data.clientCompany:current.clientCompany,
+        clientAddress:data.clientAddress!==undefined?data.clientAddress:current.clientAddress,
+        ...(computed?{items:computed.items,amount:computed.financials.amount}:{}),
+        scope:data.scope!==undefined?data.scope:current.scope,terms:data.terms!==undefined?data.terms:current.terms,updatedAt:new Date().toISOString(),
+      }});
+      if(computed)await writeProposalFinancials(tx,user.id,current.id,computed.financials);
+      return withProposalFinancials(proposal,computed?.financials||previous);
+    },{timeout:15000});
+    if(!updated)return NextResponse.json({error:'Proposal not found'},{status:404});
 
     return NextResponse.json({
       success: true,
@@ -263,6 +257,7 @@ async function PUTHandler(request: NextRequest) {
     });
   } catch (error) {
     if(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid proposal data'},{status:400});
+    if(error instanceof ProposalFinancialConflictError)return NextResponse.json({error:error.message},{status:409});
     console.error('Update proposal error:', error);
     return NextResponse.json(
       {
@@ -292,8 +287,10 @@ async function DELETEHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Proposal ID is required' }, { status: 400 });
     }
 
-    const deleted = await prisma.proposal.deleteMany({
-      where: { id, userId: user.id },
+    const deleted = await prisma.$transaction(async tx=>{
+      const result=await tx.proposal.deleteMany({where:{id:id!,userId:user.id}});
+      if(result.count)await tx.workspaceRecord.deleteMany({where:{userId:user.id,kind:PROPOSAL_FINANCIAL_KIND,id:proposalFinancialRecordId(id!)}});
+      return result;
     });
 
     if (deleted.count === 0) {

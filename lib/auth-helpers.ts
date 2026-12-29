@@ -35,6 +35,7 @@ export async function getAuthUser(request: NextRequest): Promise<{
   companyGST?: string;
   companyPhone?: string;
   companyWebsite?: string;
+  avatar?: string;
   aiProvider?: string;
   aiApiKey?: string;
   aiModel?: string;
@@ -64,6 +65,7 @@ export async function getAuthUser(request: NextRequest): Promise<{
       companyGST: user.companyGST,
       companyPhone: user.companyPhone,
       companyWebsite: user.companyWebsite,
+      avatar: user.avatar,
       aiProvider: user.aiProvider,
       aiModel: user.aiModel,
       aiBaseUrl: user.aiBaseUrl,

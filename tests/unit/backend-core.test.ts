@@ -20,6 +20,15 @@ function memoryDb(){
  const db:any={workspaceRecord,project:{findFirst:async()=>null},$transaction:async(fn:any)=>fn(db)};return db;
 }
 describe('Workspace ownership and concurrency contracts',()=>{
+ it('does not expose or accept writes to internal document counters',async()=>{
+  const h=workspaceHandlers('preferences',{db:memoryDb(),authenticate:async()=>({id:'a'} as any)});
+  for(const id of ['_internal_document_number_sales','_internal_proposal_financials_p1']) {
+  expect((await h.create(req('POST',{id,values:{},templates:[]}))).status).toBe(400);
+  expect((await h.get(req(),{params:{id}})).status).toBe(404);
+  expect((await h.update(req('PUT',{values:{},templates:[],_version:1}),{params:{id}})).status).toBe(404);
+  expect((await h.remove(new NextRequest('http://localhost',{method:'DELETE',headers:{'If-Match':'1'}}),{params:{id}})).status).toBe(404);
+  }
+ });
  it('denies all anonymous operations',async()=>{const h=workspaceHandlers('products',{db:memoryDb(),authenticate:async()=>null});expect((await h.list(req())).status).toBe(401);expect((await h.create(req('POST',{}))).status).toBe(401);expect((await h.get(req(),{params:{id:'p'}})).status).toBe(401);expect((await h.update(req('PUT',{}),{params:{id:'p'}})).status).toBe(401);expect((await h.remove(req('DELETE'),{params:{id:'p'}})).status).toBe(401);});
  it('isolates identical document IDs and rejects cross-user edits and stale writes',async()=>{
   const db=memoryDb(),a=workspaceHandlers('products',{db,authenticate:async()=>({id:'a'} as any)}),b=workspaceHandlers('products',{db,authenticate:async()=>({id:'b'} as any)});

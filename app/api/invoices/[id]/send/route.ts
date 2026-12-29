@@ -5,7 +5,8 @@ import { invalidateInvoicesCache } from '@/lib/database';
 import { prisma } from '@/lib/prisma';
 import { deliverOwnedInvoice } from '@/lib/invoice-delivery';
 import { EmailService } from '@/lib/email-service';
-import { PremiumPDFGenerator } from '@/lib/pdf-generator';
+import {invoiceEmailText} from '@/lib/email-copy';
+import { generateInvoiceDocumentPdf } from '@/lib/invoice-document-pdf';
 import { mapInvoiceToPdfData } from '@/lib/invoice-pdf-mapper';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -29,15 +30,14 @@ async function POSTHandler(
 
     const outcome = await deliverOwnedInvoice(prisma,user.id,params.id,async invoice => {
     // Generate PDF
-    const generator = new PremiumPDFGenerator();
-    const pdfBuffer = generator.generatePDF(mapInvoiceToPdfData(invoice, user, 'DUE'));
+    const pdfBuffer = await generateInvoiceDocumentPdf(mapInvoiceToPdfData(invoice, user, 'DUE'));
 
-    // Send email using Nodemailer
-    const emailService = new EmailService(); // Uses Gmail env vars by default
+    // Send email using EmailService (Resend when RESEND_API_KEY is set, SMTP fallback otherwise)
+    const emailService = new EmailService();
     const emailSent = await emailService.sendEmail({
       to: invoice.clientEmail,
       subject: `Invoice ${invoice.invoiceNumber} from ${user.company || user.name}`,
-      html: EmailService.generateInvoiceEmail(invoice, {
+      text: invoiceEmailText(invoice, {
         name: user.company || user.name,
         email: user.email,
         address: user.companyAddress || '',

@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {launchOptions:{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}} : {}),
   },
   projects: [
     {

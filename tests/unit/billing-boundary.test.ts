@@ -6,7 +6,7 @@ const identity={id:'owner',actorId:'member',workspaceId:'workspace',workspaceRol
 describe('Paid workspace boundary',()=>{
  it('checks the selected owner and denies inactive plans before invoking handlers',async()=>{
   let called=false,checked='';const wrap=createWorkspaceBoundary(async()=>identity,{enabled:()=>true,entitlement:async(id)=>{checked=id;return {entitled:false,status:'none',price:{} as any,currentEnd:null};}});
-  const response=await wrap(async()=>{called=true;return NextResponse.json({ok:true});})(new NextRequest('http://localhost/api/products'));
+  const response=await wrap(async()=>{called=true;return NextResponse.json({ok:true});})(new NextRequest('http://localhost/api/products',{method:'POST'}));
   expect(response.status).toBe(402);expect(checked).toBe('owner');expect(called).toBe(false);expect((await response.json()).code).toBe('SUBSCRIPTION_REQUIRED');
  });
  it('allows an active owner plan, preserves viewer write restrictions and leaves billing accessible',async()=>{
@@ -19,6 +19,6 @@ describe('Paid workspace boundary',()=>{
  });
  it('fails closed when entitlement storage is unavailable',async()=>{
   const route=createWorkspaceBoundary(async()=>identity,{enabled:()=>true,entitlement:async()=>{throw Object.assign(new Error('database unavailable'),{code:'P2024'});}})(async()=>NextResponse.json({ok:true}));
-  expect((await route(new NextRequest('http://localhost/api/products'))).status).toBe(503);
+  expect((await route(new NextRequest('http://localhost/api/products',{method:'POST'}))).status).toBe(503);
  });
 });

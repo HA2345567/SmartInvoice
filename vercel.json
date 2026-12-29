@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "installCommand": "npx --yes bun@1.4.2 install --frozen-lockfile",
   "regions": ["iad1"],
   "env": {
     "NODE_ENV": "production"

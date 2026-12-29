@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -32,6 +32,11 @@ export function FeedbackWidget() {
     category: ''
   });
   const { toast } = useToast();
+  useEffect(()=>{
+    const open=()=>setIsOpen(true);
+    window.addEventListener('smartinvoice:open-feedback',open);
+    return()=>window.removeEventListener('smartinvoice:open-feedback',open);
+  },[]);
 
   const feedbackTypes = [
     { value: 'feature', label: 'Feature Request', icon: Lightbulb, color: 'text-blue-400' },
@@ -115,9 +120,11 @@ export function FeedbackWidget() {
   return (
     <>
       {/* Floating Feedback Button */}
-      <div className="fixed bottom-6 right-6 z-50">
+      <div data-feedback-launcher className="fixed bottom-6 right-6 z-50">
         <Button
           onClick={() => setIsOpen(true)}
+          aria-label="Send feedback"
+          title="Send feedback"
           className="h-14 w-14 rounded-full border border-white/[0.08] bg-[#171717] text-zinc-200 shadow-xl shadow-black/30 transition hover:bg-[#222] group"
           size="sm"
         >
@@ -127,18 +134,18 @@ export function FeedbackWidget() {
 
       {/* Feedback Dialog */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-[600px] rounded-[22px] bg-[#151515] border-white/[0.08] backdrop-blur-sm max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[560px] rounded-[24px] bg-[#151515] border-white/[0.1] text-zinc-100 shadow-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-white flex items-center text-xl">
-              <Heart className="w-6 h-6 mr-3 text-green-primary" />
+            <DialogTitle className="text-white flex items-center text-lg font-semibold">
+              <Heart className="w-5 h-5 mr-2.5 text-emerald-400" />
               Help Us Improve SmartInvoice
             </DialogTitle>
-            <DialogDescription className="text-green-muted text-base">
-              Your feedback is invaluable! Share your thoughts, report bugs, or suggest new features.
+            <DialogDescription className="text-zinc-400 text-sm">
+              Share your thoughts, report bugs, or suggest new features.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-6 py-4">
+          <form id="smartinvoice-feedback-form" onSubmit={handleSubmit} className="space-y-5 py-2">
             {/* Feedback Type */}
             <div className="space-y-3">
               <Label className="text-white font-medium">What type of feedback is this?</Label>
@@ -150,10 +157,10 @@ export function FeedbackWidget() {
                       key={type.value}
                       type="button"
                       variant="outline"
-                      className={`h-auto p-4 justify-start ${
+                      className={`h-auto rounded-xl px-3.5 py-3 justify-start transition ${
                         feedback.type === type.value
-                          ? 'border-green-500 bg-green-500/20 text-green-primary'
-                          : 'border-green-500/30 text-green-muted hover:border-green-500/50 hover:bg-green-500/10'
+                          ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20'
+                          : 'border-white/10 bg-[#1c1d1f] text-zinc-300 hover:border-white/25 hover:bg-[#232528] hover:text-white'
                       }`}
                       onClick={() => setFeedback(prev => ({ ...prev, type: type.value as any }))}
                     >
@@ -207,7 +214,7 @@ export function FeedbackWidget() {
                 <SelectTrigger className="input-green">
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
-                <SelectContent className="bg-green-900 border-green-500/30">
+                <SelectContent className="rounded-xl bg-[#18191b] border-white/10 text-zinc-200 shadow-2xl">
                   {categories.map((category) => (
                     <SelectItem key={category} value={category}>
                       {category}
@@ -250,6 +257,7 @@ export function FeedbackWidget() {
                 }
                 rows={4}
                 className="input-green"
+                maxLength={2000}
                 required
               />
             </div>
@@ -295,7 +303,8 @@ export function FeedbackWidget() {
               Cancel
             </Button>
             <Button
-              onClick={handleSubmit}
+              type="submit"
+              form="smartinvoice-feedback-form"
               disabled={isSubmitting || !feedback.title.trim() || !feedback.description.trim() || feedback.rating === 0}
               className="btn-green-primary green-glow"
             >

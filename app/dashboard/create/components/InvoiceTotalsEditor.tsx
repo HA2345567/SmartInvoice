@@ -1,15 +1,21 @@
 'use client';
 import { useState } from 'react';
 import { PenTool, Plus, X } from 'lucide-react';
-import { Great_Vibes } from 'next/font/google';
+import localFont from 'next/font/local';
 
-const luxurySignatureFont = Great_Vibes({ subsets: ['latin'], weight: '400', display: 'swap' });
+const luxurySignatureFont = localFont({
+ src: '../../../../public/fonts/great-vibes.ttf',
+ weight: '400',
+ style: 'normal',
+ display: 'swap',
+});
 import { invoiceAdjustments, adjustmentCurrency } from '@/lib/invoice-adjustments';
+import {documentCurrency} from '@/lib/document-currency';
 type Props = {data:any;set:(key:string,value:any)=>void;totals:{subtotal:number;discountAmount:number;taxAmount:number;total:number}};
 export function InvoiceTotalsEditor({data,set,totals}:Props) {
  const [expanded,expand]=useState<string[]>([]);
  const currency=data.clientCurrency||'$', decimals=[0,2,3].includes(Number(data.amountDecimals))?Number(data.amountDecimals):2;
- const money=(n:number)=>`${currency}${/^[A-Z]{3}$/.test(currency)?' ':''}${Number(n||0).toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})}`;
+ const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:documentCurrency(currency),...(data.amountDecimals!==undefined?{minimumFractionDigits:decimals,maximumFractionDigits:decimals}:{})}).format(Number(n||0));
  const adjusted=invoiceAdjustments(totals.subtotal,totals.discountAmount,totals.taxAmount,adjustmentCurrency(currency),Number(data.shippingAmount||0),Number(data.withholdingRate||0));
  const fields=[{key:'discountRate',label:'Discount',unit:'%',max:100},{key:'shippingAmount',label:'Shipping',unit:currency,max:1e9},{key:'withholdingRate',label:'Withholding',unit:'%',max:100},{key:'taxRate',label:'Tax',unit:'%',max:100}];
  return <section className="invoice-totals-editor" aria-label="Invoice totals">

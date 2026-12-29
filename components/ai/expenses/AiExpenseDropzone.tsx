@@ -19,6 +19,12 @@ export function AiExpenseDropzone({ onFilesSelected, isScanning }: AiExpenseDrop
     const [isDragActive, setIsDragActive] = useState(false);
     const [scannedFiles, setScannedFiles] = useState<string[]>([]);
 
+    const processFiles = useCallback((files: File[]) => {
+        setScannedFiles(files.map(f => f.name));
+        onFilesSelected(files);
+        // We'll keep the scannedFiles state for the overlay while the parent is scanning
+    }, [onFilesSelected]);
+
     const handleDragOver = useCallback((e: React.DragEvent) => {
         e.preventDefault();
         setIsDragActive(true);
@@ -37,20 +43,14 @@ export function AiExpenseDropzone({ onFilesSelected, isScanning }: AiExpenseDrop
             const files = Array.from(e.dataTransfer.files);
             processFiles(files);
         }
-    }, []);
+    }, [processFiles]);
 
     const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
             const files = Array.from(e.target.files);
             processFiles(files);
         }
-    }, []);
-
-    const processFiles = (files: File[]) => {
-        setScannedFiles(files.map(f => f.name));
-        onFilesSelected(files);
-        // We'll keep the scannedFiles state for the overlay while the parent is scanning
-    };
+    }, [processFiles]);
 
     // Clear scanned files when parent finishes scanning
     React.useEffect(() => {

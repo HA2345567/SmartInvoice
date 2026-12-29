@@ -23,7 +23,7 @@ export function publicDocumentHtml(kind:Kind,data:any){
 }
 
 /** Separate share records cannot be replaced by ordinary document CRUD input. */
-export function documentSharing(kind:Kind,deps:{db?:any;auth?:typeof getWorkspaceUser;send?:(data:{to:string;subject:string;html:string})=>Promise<boolean>;now?:()=>Date}={}){
+export function documentSharing(kind:Kind,deps:{db?:any;auth?:typeof getWorkspaceUser;send?:(data:{to:string;subject:string;text:string})=>Promise<boolean>;now?:()=>Date}={}){
  const db=deps.db||prisma,auth=deps.auth||getWorkspaceUser,now=deps.now||(()=>new Date());
  const shareKind=`document-share-${kind}`,deliveryKind=`document-delivery-${kind}`;
  const error=(e:unknown)=>workspaceErrorResponse(e);
@@ -77,7 +77,7 @@ export function documentSharing(kind:Kind,deps:{db?:any;auth?:typeof getWorkspac
   catch(e:any){if(e.code!=='P2002')throw e;const previous=await db.workspaceRecord.findUnique({where:{userId_kind_id:{userId:user.id,kind:deliveryKind,id:params.id}}});return NextResponse.json({status:previous?.data?.state||'pending',message:previous?.data?.state==='sent'?'Already sent':'Delivery requires reconciliation before another attempt'},{status:previous?.data?.state==='sent'?200:409,headers});}
   const link=await issue(user.id,params.id),url=new URL(`/api/${kind}/public/${link.token}`,origin).href;
   const title=String(kind==='quotes'?row.data.number:row.data.title)||'Document';
-  let sent=false;try{sent=await (deps.send||((data)=>new EmailService().sendEmail(data)))({to,subject:`${kind==='quotes'?'Quote':'Page'}: ${title}`,html:`<p>${escape(String(user.company||user.name||'SmartInvoice'))} shared ${escape(title)} with you.</p><p><a href="${escape(url)}">View document</a></p><p>This link expires in seven days.</p>`});}catch{}
+  let sent=false;try{sent=await (deps.send||((data)=>new EmailService().sendEmail(data)))({to,subject:`${kind==='quotes'?'Quote':'Page'}: ${title}`.replace(/[\r\n]/g,' '),text:`Hello,\n\n${String(user.company||user.name||'SmartInvoice')} shared ${title} with you through SmartInvoice.\n\nView the document\n${url}\n\nThis link expires in seven days. Keep it private and contact the sender if you need an updated link.\n\nThank you,\nThe SmartInvoice team`});}catch{}
   await db.workspaceRecord.update({where:{userId_kind_id:{userId:user.id,kind:deliveryKind,id:params.id}},data:{data:{state:sent?'sent':'unknown',documentId:params.id,recipient:to,finishedAt:now().toISOString()}}});
   return NextResponse.json({status:sent?'sent':'unknown',message:sent?'Document sent':'Delivery outcome is unconfirmed; reconcile before retrying'},{status:sent?200:502,headers});
  }catch(e){return error(e);}},

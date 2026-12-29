@@ -1,43 +1,16 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { addDays, addMonths, addYears } from 'date-fns';
+import { advanceBillingDate } from '@/lib/recurring-date';
+import { deliverOwnedInvoice } from '@/lib/invoice-delivery';
 import { prisma } from '@/lib/prisma';
 import { verifyCronRequest } from '@/lib/cron-auth';
 import { EmailService } from '@/lib/email-service';
-import { PremiumPDFGenerator } from '@/lib/pdf-generator';
+import {invoiceEmailText} from '@/lib/email-copy';
+import { generateInvoiceDocumentPdf } from '@/lib/invoice-document-pdf';
 import { mapInvoiceToPdfData } from '@/lib/invoice-pdf-mapper';
+import {assignDocumentNumber} from '@/lib/document-numbering';
 
 export const dynamic = 'force-dynamic';
-
-function advanceBillingDate(currentDateStr: string, cycle: string): string {
-  const date = new Date(currentDateStr);
-  if (isNaN(date.getTime())) {
-    return addMonths(new Date(), 1).toISOString().split('T')[0];
-  }
-
-  let next: Date;
-  switch (cycle.toLowerCase()) {
-    case 'weekly':
-      next = addDays(date, 7);
-      break;
-    case 'biweekly':
-      next = addDays(date, 14);
-      break;
-    case 'quarterly':
-      next = addMonths(date, 3);
-      break;
-    case 'yearly':
-    case 'annual':
-      next = addYears(date, 1);
-      break;
-    case 'monthly':
-    default:
-      next = addMonths(date, 1);
-      break;
-  }
-
-  return next.toISOString().split('T')[0];
-}
 
 export async function GET(request: NextRequest) {
   if (!verifyCronRequest(request)) {
@@ -50,7 +23,7 @@ export async function GET(request: NextRequest) {
     .toISOString()
     .split('T')[0];
 
-  const emailConfigured = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+  const emailConfigured = EmailService.isConfigured();
   const emailService = emailConfigured ? new EmailService() : null;
 
   let generated = 0;
@@ -75,7 +48,7 @@ export async function GET(request: NextRequest) {
       const nextBillingDate = meta.nextBillingDate as string | undefined;
       const billingCycle = (meta.billingCycle as string) || 'monthly';
 
-      const lastGeneratedAt = meta.lastGeneratedAt as string | undefined;
+      const lastGeneratedAt = typeof meta.lastGeneratedAt === 'string' ? meta.lastGeneratedAt : undefined;
 
       if (!autoRenewal || !nextBillingDate || nextBillingDate > todayStr || lastGeneratedAt?.startsWith(todayStr)) {
         skipped++;
@@ -83,9 +56,6 @@ export async function GET(request: NextRequest) {
       }
 
       try {
-        const prefix = parent.user?.invoicePrefix || 'INV';
-        const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-        const newInvoiceNumber = `${prefix}-${Date.now().toString().slice(-4)}-${suffix}`;
         const nowIso = today.toISOString();
 
 
@@ -93,7 +63,7 @@ export async function GET(request: NextRequest) {
           await tx.$executeRaw`SELECT id FROM invoices WHERE id = ${parent.id} FOR UPDATE`;
           const current = await tx.invoice.findUnique({where:{id:parent.id}});
           const currentMeta = (current?.metadata as Record<string,any>) || {};
-          if (!current || current.invoiceType !== 'recurring' || ['draft','void'].includes(current.status || '') || currentMeta.autoRenewal === false || currentMeta.nextBillingDate !== nextBillingDate || currentMeta.lastGeneratedAt?.startsWith(todayStr)) return null;
+          if (!current || current.invoiceType !== 'recurring' || ['draft','void'].includes(current.status || '') || currentMeta.autoRenewal === false || currentMeta.nextBillingDate !== nextBillingDate || (typeof currentMeta.lastGeneratedAt === 'string' && currentMeta.lastGeneratedAt.startsWith(todayStr))) return null;
           const currentCycle = typeof currentMeta.billingCycle === 'string' ? currentMeta.billingCycle : 'monthly';
           const updatedNextDate = advanceBillingDate(nextBillingDate, currentCycle);
           const childMeta = {...currentMeta};
@@ -102,7 +72,7 @@ export async function GET(request: NextRequest) {
           const child = await tx.invoice.create({
             data: {
               userId: current.userId,
-              invoiceNumber: newInvoiceNumber,
+              invoiceNumber: await assignDocumentNumber(tx,current.userId,'sales'),
               clientId: current.clientId,
               clientName: current.clientName,
               clientEmail: current.clientEmail,
@@ -160,16 +130,16 @@ export async function GET(request: NextRequest) {
         generated++;
 
         if (emailService && created.clientEmail && parent.user) {
-          const generator = new PremiumPDFGenerator();
+          const outcome = await deliverOwnedInvoice(prisma, created.userId, created.id, async currentInvoice => {
           const pdfData = mapInvoiceToPdfData(
             {
-              ...created,
-              amount: Number(created.amount || 0),
-              subtotal: Number(created.subtotal || 0),
-              taxAmount: Number(created.taxAmount || 0),
-              discountAmount: Number(created.discountAmount || 0),
-              taxRate: Number(created.taxRate || 0),
-              discountRate: Number(created.discountRate || 0),
+              ...currentInvoice,
+              amount: Number(currentInvoice.amount || 0),
+              subtotal: Number(currentInvoice.subtotal || 0),
+              taxAmount: Number(currentInvoice.taxAmount || 0),
+              discountAmount: Number(currentInvoice.discountAmount || 0),
+              taxRate: Number(currentInvoice.taxRate || 0),
+              discountRate: Number(currentInvoice.discountRate || 0),
             },
             {
               name: parent.user.name,
@@ -180,15 +150,15 @@ export async function GET(request: NextRequest) {
               companyPhone: parent.user.phone,
             }
           );
-          const pdfBuffer = generator.generatePDF(pdfData);
+          const pdfBuffer = await generateInvoiceDocumentPdf(pdfData);
 
           const sent = await emailService.sendEmail({
-            to: created.clientEmail,
-            subject: `Invoice ${created.invoiceNumber} from ${parent.user.company || parent.user.name}`,
-            html: EmailService.generateInvoiceEmail(
+            to: currentInvoice.clientEmail,
+            subject: `Invoice ${currentInvoice.invoiceNumber} from ${parent.user.company || parent.user.name}`,
+            text: invoiceEmailText(
               {
-                ...created,
-                amount: Number(created.amount || 0),
+                ...currentInvoice,
+                amount: Number(currentInvoice.amount || 0),
               },
               {
                 name: parent.user.company || parent.user.name,
@@ -199,19 +169,19 @@ export async function GET(request: NextRequest) {
             ),
             attachments: [
               {
-                filename: `invoice-${created.invoiceNumber}.pdf`,
+                filename: `invoice-${currentInvoice.invoiceNumber}.pdf`,
                 content: Buffer.from(pdfBuffer),
                 contentType: 'application/pdf',
               },
             ],
           });
 
-          if (sent) {
-            await prisma.invoice.update({
-              where: { id: created.id },
-              data: { emailSent: true, status: 'sent' },
-            });
-            emailed++;
+          return sent;
+          });
+          if (outcome.status === 200) {
+            if (!outcome.alreadySent) emailed++;
+          } else {
+            errors.push({invoiceId: parent.id, error: 'Generated invoice delivery was not confirmed. The saved invoice requires review before retrying.'});
           }
         }
 
@@ -224,13 +194,14 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      success: true,
+      success: errors.length === 0,
+      emailConfigured,
       processed: recurringInvoices.length,
       generated,
       emailed,
       skipped,
       errors,
-    });
+    }, {status: errors.length ? 503 : 200});
   } catch (error) {
     console.error('[CRON_RECURRING]', error);
     return NextResponse.json(

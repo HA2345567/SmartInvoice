@@ -47,11 +47,9 @@ async function POSTHandler(request: NextRequest) {
     const data = sanitizeInvoiceInput(createInvoiceSchema.parse(await request.json()));
     validateInvoiceDates(data);
     const computed = invoiceTotals(data);
-    const invoiceNumber = data.invoiceNumber || DatabaseService.generateInvoiceNumber(user.id);
 
     const invoice = await DatabaseService.createInvoice(user.id, {
       ...data,
-      invoiceNumber,
       ...computed,
       status: data.status || 'draft',
       date: data.date || new Date().toISOString().split('T')[0],
@@ -64,7 +62,8 @@ async function POSTHandler(request: NextRequest) {
       message: 'Invoice created successfully',
     });
   } catch (error) {
-    if(error instanceof ZodError || error instanceof SyntaxError || error instanceof RangeError)return NextResponse.json({error:'Invalid invoice data'},{status:400});
+    if(error instanceof RangeError)return NextResponse.json({error:error.message},{status:400});
+    if(error instanceof ZodError || error instanceof SyntaxError)return NextResponse.json({error:'Invalid invoice data'},{status:400});
     if((error as any)?.code==='P2002')return NextResponse.json({error:'Invoice number already exists'},{status:409});
     console.error('Create invoice error:', error);
     return NextResponse.json(

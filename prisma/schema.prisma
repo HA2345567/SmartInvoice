@@ -42,10 +42,26 @@ model User {
   tasks     Task[]
   timeEntries TimeEntry[]
   workspaceRecords WorkspaceRecord[]
+  productEvents ProductEvent[]
   ownedWorkspace Workspace? @relation("WorkspaceOwner")
   workspaceMemberships WorkspaceMember[]
 
   @@map("users")
+}
+
+model ProductEvent {
+  id String @id
+  name String
+  userId String? @map("userid")
+  sessionId String @map("sessionid")
+  path String
+  source String?
+  createdAt DateTime @default(now()) @map("createdat")
+  user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+  @@index([name,createdAt])
+  @@index([sessionId,createdAt])
+  @@index([userId,createdAt])
+  @@map("product_events")
 }
 
 model Client {
@@ -129,6 +145,8 @@ model Expense {
   date               String?
   category           String?
   subcategory        String?
+  projectId          String? @map("projectid")
+  vendorDomain       String? @map("vendordomain")
   vendor             String?
   paymentMethod      String?  @map("paymentmethod")
   receiptUrl         String?  @map("receipturl")

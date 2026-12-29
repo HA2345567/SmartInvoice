@@ -16,7 +16,9 @@ export async function processScheduledReminder(db: Pick<PrismaClient, '$transact
   const last=invoice.lastReminderSent?new Date(invoice.lastReminderSent).getTime():NaN;
   if(!deliver||!invoice.clientEmail||invoice.user.reminderEmails===false||(invoice.remindersSent||0)>=5||(Number.isFinite(last)&&today.getTime()-last<3*86400000))return {markedOverdue,remindersSent:0,skipped:1};
   const days=Math.max(1,Math.floor((Date.parse(todayStr)-Date.parse(due.toISOString().slice(0,10)))/86400000));
-  if(!await deliver(invoice,days))return {markedOverdue,remindersSent:0,skipped:1};
+  let delivered=false;
+  try{delivered=await deliver(invoice,days);}catch{}
+  if(!delivered)return {markedOverdue,remindersSent:0,skipped:0,deliveryFailed:true};
   await tx.invoice.update({where:{id},data:{remindersSent:{increment:1},lastReminderSent:todayStr,updatedAt:today.toISOString()}});
   return {markedOverdue,remindersSent:1,skipped:0};
  },{maxWait:5000,timeout:60000});

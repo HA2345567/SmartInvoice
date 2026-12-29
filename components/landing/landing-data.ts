@@ -16,8 +16,8 @@ export const faqItems=[
  ['How do reminders work?','Signed-in workspaces include reminder tools for unpaid invoices. Email delivery and scheduled reminders depend on the email provider and deployment configuration. Review a reminder before sending it.'],
  ['Where are my invoices stored?','Invoices saved while signed in are stored in your account workspace. Some frontend preferences and saved design templates use your browser storage. A guest PDF download does not create a saved workspace invoice.'],
  ['Can I add tax and discounts?','You can enter tax and discount rates and review the calculated totals before downloading. SmartInvoice is not tax, accounting or legal advice. Check your local invoicing requirements or speak with a qualified professional.'],
- ['What will Pro include?','Pro is a planned offering for businesses that want a more tailored workflow. Paid-plan prices, limits and availability have not been finalized. The pricing section labels these plans as planned rather than offering checkout.'],
- ['Can I use SmartInvoice with a team?','The current workspace includes team-management screens, but paid seats and invitations are not a completed subscription service. Contact us about your requirements before relying on a shared-team workflow.'],
+ ['What do the plans cost?','Free invoicing is $0. Solo is planned at $7 per month and Team at $15 per month. Paid checkout is coming soon.'],
+ ['Can I use SmartInvoice with a team?','The planned Team subscription includes up to three users. Paid checkout and seat provisioning are still being prepared.'],
 ];
 
 export const workflowSteps=[

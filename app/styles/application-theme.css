@@ -1,0 +1,55 @@
+/* Shared charcoal palette. Green remains the product's action/status accent. */
+:root, .dark {
+  --app-canvas:#212121;
+  --app-sidebar:#171717;
+  --app-surface:#262626;
+  --app-raised:#303030;
+  --app-border:#424242;
+  --app-text:#ececec;
+  --app-muted:#b4b4b4;
+  --background:0 0% 13%;
+  --foreground:0 0% 93%;
+  --card:0 0% 15%;
+  --card-foreground:0 0% 93%;
+  --popover:0 0% 18%;
+  --popover-foreground:0 0% 93%;
+  --secondary:0 0% 19%;
+  --muted:0 0% 19%;
+  --muted-foreground:0 0% 71%;
+  --accent:0 0% 21%;
+  --accent-foreground:0 0% 96%;
+  --border:0 0% 25%;
+  --input:0 0% 30%;
+  --ring:0 0% 80%;
+  --bg-app:var(--app-canvas);
+  --bg-surface:var(--app-surface);
+  --bg-raised:var(--app-raised);
+  --bg-hover:#383838;
+  --linear-border:var(--app-border);
+  --text:var(--app-text);
+  --text-muted:var(--app-muted);
+  --focus-ring:#c4c4c4;
+}
+body { background:var(--app-canvas); color:var(--app-text); }
+.card-dark,.card-green-mist,.card-dark-mist,.form-dark { background:var(--app-surface); border-color:var(--app-border); }
+.dashboard-dark {
+  --workspace-canvas:var(--app-canvas);
+  --workspace-panel:var(--app-surface);
+  --workspace-raised:var(--app-raised);
+  --workspace-line:var(--app-border);
+  --workspace-text:var(--app-text);
+  --workspace-muted:var(--app-muted);
+  background:var(--app-canvas);
+}
+.dashboard-dark > aside { background:var(--app-sidebar); }
+.dashboard-dark .workspace-topbar { background:rgb(33 33 33 / .96); }
+.si-site[data-theme=dark],.sl-plan-dialog[data-theme=dark] {
+  --sl-bg:var(--app-canvas);
+  --sl-surface:var(--app-surface);
+  --sl-soft:var(--app-raised);
+  --sl-ink:var(--app-text);
+  --sl-muted:var(--app-muted);
+  --sl-line:var(--app-border);
+}
+.auth-shell { background:var(--app-canvas); }
+.auth-shell .auth-card,.auth-shell .auth-form { background:var(--app-sidebar); }

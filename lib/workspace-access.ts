@@ -50,13 +50,25 @@ export const getWorkspaceUser=createWorkspaceResolver({authenticate:getAuthUser,
 export function workspaceErrorResponse(error:unknown){
  if(error instanceof WorkspaceAccessError)return NextResponse.json({error:error.message},{status:error.status});
  if((error as any)?.status===503)return NextResponse.json({error:'Authentication service is temporarily unavailable. Please retry.'},{status:503,headers:{'Retry-After':'5'}});
- console.error('Workspace access failed',{code:(error as any)?.code||'INTERNAL'});
+ console.error('Workspace access failed',{
+  code:(error as any)?.code||'INTERNAL',
+  type:error instanceof Error?error.name:typeof error,
+  frames:error instanceof Error?error.stack?.split('\n').slice(1,4):undefined,
+ });
  return NextResponse.json({error:'Workspace service is temporarily unavailable. Please retry.'},{status:503,headers:{'Retry-After':'5'}});
 }
 type Handler=(request:NextRequest,...args:any[])=>Promise<Response>;
-type SharedRead={pending:Promise<Response>;invalidated:boolean};
+type ReadSnapshot={body:ArrayBuffer;status:number;statusText:string;headers:[string,string][]};
+async function snapshotResponse(response:Response):Promise<ReadSnapshot>{
+ return {body:await response.arrayBuffer(),status:response.status,statusText:response.statusText,headers:Array.from(response.headers.entries())};
+}
+function restoreResponse(snapshot:ReadSnapshot){
+ const body=[204,205,304].includes(snapshot.status)?null:snapshot.body.slice(0);
+ return new Response(body,{status:snapshot.status,statusText:snapshot.statusText,headers:snapshot.headers});
+}
+type SharedRead={pending:Promise<ReadSnapshot>;invalidated:boolean};
 const sharedReads=new Map<string,SharedRead>();
-const completedReads=new Map<string,{expiresAt:number;response:Response}>();
+const completedReads=new Map<string,{expiresAt:number;response:ReadSnapshot}>();
 function readCacheTtl(){const value=Number.parseInt(process.env.WORKSPACE_READ_CACHE_TTL_MS||'500',10);return Number.isFinite(value)?Math.max(0,Math.min(2000,value)):500;}
 function routeRoot(request:NextRequest){const parts=request.nextUrl.pathname.split('/').filter(Boolean);return parts.length>=2?`/${parts[0]}/${parts[1]}`:request.nextUrl.pathname;}
 function invalidateRouteReads(user:WorkspaceUser,request:NextRequest){
@@ -64,20 +76,22 @@ function invalidateRouteReads(user:WorkspaceUser,request:NextRequest){
  for(const key of Array.from(completedReads.keys()))if(key.startsWith(prefix))completedReads.delete(key);
  for(const [key,read] of Array.from(sharedReads.entries()))if(key.startsWith(prefix)){read.invalidated=true;sharedReads.delete(key);}
 }
-type BillingBoundary={enabled:()=>boolean;entitlement:(userId:string)=>Promise<{entitled:boolean}>};
-const defaultBilling:BillingBoundary={enabled:()=>process.env.BILLING_ENFORCE_SUBSCRIPTIONS==='true',entitlement:readOwnerEntitlement};
+type BillingBoundary={enabled:()=>boolean;entitlement:(userId:string)=>Promise<{entitled:boolean;seatLimit?:number}>};
+const defaultBilling:BillingBoundary={enabled:()=>process.env.BILLING_ENFORCE_SUBSCRIPTIONS==='true',entitlement:async userId=>(await import('./workspace-entitlement')).readWorkspaceEntitlement(userId,prisma)};
 export function createWorkspaceBoundary(resolve:typeof getWorkspaceUser,billing:BillingBoundary=defaultBilling){
  return function wrap(handler:Handler):Handler{
   return (async(request:NextRequest,...args:any[])=>{
    try{
+    if(args[0]?.params)args[0]={...args[0],params:await args[0].params};
     const user=await resolve(request);if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
     if(!['GET','HEAD','OPTIONS'].includes(request.method)&&user.workspaceRole==='viewer')return NextResponse.json({error:'Viewer access is read-only.'},{status:403});
     const path=request.nextUrl.pathname;
     const billingExempt=path.startsWith('/api/billing/')||path==='/api/workspaces'||path.startsWith('/api/workspaces/')||path==='/api/invoices/preview';
-    if(billing.enabled()&&!billingExempt){
+    if(billing.enabled()&&!billingExempt&&!['GET','HEAD','OPTIONS'].includes(request.method)){
      // Shared members inherit their selected owner's plan; they do not each pay.
      const access=await billing.entitlement(user.id);
-     if(!access.entitled)return NextResponse.json({error:'An active USD 8 monthly workspace subscription is required.',code:'SUBSCRIPTION_REQUIRED',billingUrl:'/dashboard/settings#billing'},{status:402,headers:{'Cache-Control':'private, no-store'}});
+     if(user.workspaceRole!=='owner'&&access.seatLimit===1)return NextResponse.json({error:'The workspace owner needs a Team plan for shared workspace editing.',code:'TEAM_PLAN_REQUIRED'},{status:402});
+     if(!access.entitled)return NextResponse.json({error:'Your trial has ended. Choose Solo or Team to continue editing your workspace. Invoicing and PDF downloads remain free.',code:'SUBSCRIPTION_REQUIRED',billingUrl:'/dashboard/upgrade'},{status:402,headers:{'Cache-Control':'private, no-store'}});
     }
     if(request.method!=='GET'){
      const response=await handler(request,...args);
@@ -88,12 +102,12 @@ export function createWorkspaceBoundary(resolve:typeof getWorkspaceUser,billing:
     // Membership is resolved on every request; writes invalidate their route's cache.
     const key=JSON.stringify([user.id,routeRoot(request),user.actorId,user.workspaceId,user.workspaceRole,request.url]);
     const cached=completedReads.get(key);
-    if(cached){if(cached.expiresAt>Date.now())return cached.response.clone();completedReads.delete(key);}
+    if(cached){if(cached.expiresAt>Date.now())return restoreResponse(cached.response);completedReads.delete(key);}
     let read=sharedReads.get(key);
-    if(!read){read={pending:handler(request,...args),invalidated:sharedReads.size>=1024};if(sharedReads.size<1024){sharedReads.set(key,read);const active=read;void read.pending.finally(()=>{if(sharedReads.get(key)===active)sharedReads.delete(key);}).catch(()=>{});}}
+    if(!read){read={pending:handler(request,...args).then(snapshotResponse),invalidated:sharedReads.size>=1024};if(sharedReads.size<1024){sharedReads.set(key,read);const active=read;void read.pending.finally(()=>{if(sharedReads.get(key)===active)sharedReads.delete(key);}).catch(()=>{});}}
     const response=await read.pending,ttl=readCacheTtl();
-    if(response.status===200&&ttl>0&&!read.invalidated){while(completedReads.size>=512)completedReads.delete(completedReads.keys().next().value!);completedReads.set(key,{expiresAt:Date.now()+ttl,response:response.clone()});}
-    return response.clone();
+    if(response.status===200&&ttl>0&&!read.invalidated){while(completedReads.size>=512)completedReads.delete(completedReads.keys().next().value!);completedReads.set(key,{expiresAt:Date.now()+ttl,response});}
+    return restoreResponse(response);
    }catch(error){return workspaceErrorResponse(error);}
   });
  };

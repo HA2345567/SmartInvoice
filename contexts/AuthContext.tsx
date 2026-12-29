@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { solveAltchaChallenge } from '@/lib/altcha-client';
 
 interface AppUser {
   id: string;
@@ -29,6 +30,28 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+let inflightAuthCheck: Promise<AppUser | null> | null = null;
+
+function fetchCurrentUser(): Promise<AppUser | null> {
+  if (!inflightAuthCheck) {
+    inflightAuthCheck = fetch('/api/auth/me', { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data?.user as AppUser) || null;
+      })
+      .catch((err) => {
+        console.error('Init auth error:', err);
+        return null;
+      })
+      .finally(() => {
+        // Keep the result coalesced only for concurrent mount calls.
+        setTimeout(() => { inflightAuthCheck = null; }, 50);
+      });
+  }
+  return inflightAuthCheck;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [session, setSession] = useState<AppSession | null>(null);
@@ -43,44 +66,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('auth_refresh_token');
   };
 
-  // Check auth status on mount via httpOnly cookie
+  // Check auth status on mount via httpOnly cookie (coalesced across concurrent mounts)
   useEffect(() => {
     let mounted = true;
+    clearLegacyClientTokens();
 
-    const initAuth = async () => {
-      try {
-        clearLegacyClientTokens();
-        const res = await fetch('/api/auth/me', {
-          credentials: 'include',
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (mounted && data.user) {
-            setUser(data.user);
-            // This sentinel prevents legacy localStorage tokens from being
-            // reused. The API auth helper ignores it and uses the HttpOnly cookie.
-            setSession({ access_token: 'cookie-session', user: data.user });
-          }
-        }
-      } catch (err) {
-        console.error('Init auth error:', err);
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+    fetchCurrentUser().then((currentUser) => {
+      if (!mounted) return;
+      if (currentUser) {
+        setUser(currentUser);
+        // This sentinel prevents legacy localStorage tokens from being
+        // reused. The API auth helper ignores it and uses the HttpOnly cookie.
+        setSession({ access_token: 'cookie-session', user: currentUser });
       }
-    };
+      setLoading(false);
+    });
 
-    initAuth();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     try {
+      let altcha: string | undefined;
+      try {
+        altcha = await solveAltchaChallenge();
+      } catch {}
+
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(altcha ? { altcha } : {}) }),
       });
 
       const data = await res.json();
@@ -91,20 +108,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setUser(data.user);
       setSession({ access_token: 'cookie-session', user: data.user });
-      router.push('/dashboard');
       return { success: true };
     } catch (err: any) {
       console.error('Sign in exception:', err);
       return { success: false, error: err.message || 'An error occurred during sign in' };
     }
-  }, [router]);
+  }, []);
 
   const signUp = useCallback(async (email: string, password: string, name: string, company?: string) => {
     try {
+      let altcha: string | undefined;
+      try {
+        altcha = await solveAltchaChallenge();
+      } catch {}
+
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name, company }),
+        body: JSON.stringify({ email, password, name, company, ...(altcha ? { altcha } : {}) }),
       });
 
       const data = await res.json();
@@ -115,13 +136,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setUser(data.user);
       setSession({ access_token: 'cookie-session', user: data.user });
-      router.push('/dashboard');
       return { success: true };
     } catch (err: any) {
       console.error('Sign up exception:', err);
       return { success: false, error: err.message || 'An error occurred during sign up' };
     }
-  }, [router]);
+  }, []);
 
   const loginWithToken = useCallback(async (_token: string, targetRedirect = '/dashboard') => {
     try {
@@ -150,9 +170,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const signOut = useCallback(async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    } catch {}
+    const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    if (!response.ok) throw new Error('Unable to log out. Please retry.');
     clearLegacyClientTokens();
     setUser(null);
     setSession(null);
@@ -168,7 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         if (data.user) {
           setUser(data.user);
-          setSession({ access_token: '', user: data.user });
+          setSession({ access_token: 'cookie-session', user: data.user });
         }
       }
     } catch (err) {

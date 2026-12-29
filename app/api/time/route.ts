@@ -15,7 +15,7 @@ async function GETHandler(request: NextRequest) {
   try {
     const entries = await prisma.timeEntry.findMany({
       where: { userId: user.id }, include: { project: { select: { id: true, name: true } }, task: { select: { id: true, title: true } } },
-      orderBy: { startedAt: 'desc' }, take: 100,
+      orderBy: { startedAt: 'desc' }, ...(request.nextUrl.searchParams.get('export')==='1'?{}:{take:100}),
     });
     const now = Date.now();
     return NextResponse.json(entries.map((entry) => ({ ...entry, durationSeconds: entry.stoppedAt ? entry.durationSeconds : Math.max(0, Math.floor((now - new Date(entry.startedAt).getTime()) / 1000)) })));

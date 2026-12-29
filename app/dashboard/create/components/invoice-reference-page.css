@@ -1,0 +1,62 @@
+/* The editor chrome floats above the user's selected workspace image. */
+html:has(.invoice-workspace){scroll-padding-block:120px 110px}
+.invoice-workspace [data-invoice-paper] :is(input,textarea,select,button){scroll-margin-block:120px 110px}
+.invoice-editor-toolbar .invoice-design-trigger{display:inline-flex!important;align-items:center;gap:7px;min-height:34px;padding:6px 11px;border:1px solid #ffffff26;border-radius:999px;background:#17191a;color:#eee;font-size:12px;white-space:nowrap}
+.invoice-editor-toolbar .invoice-design-trigger small{max-width:135px;overflow:hidden;text-overflow:ellipsis;color:#a9b0ac;font-size:11px}
+.invoice-design-trigger:hover,.invoice-design-trigger[aria-pressed=true]{border-color:#ffffff60!important;background:#252827!important}
+.invoice-design-trigger:focus-visible{outline:2px solid #86efac;outline-offset:3px}
+@media(max-width:640px){.invoice-editor-toolbar .invoice-design-trigger{display:inline-flex!important;padding:5px 9px;min-height:32px;gap:5px}.invoice-editor-toolbar .invoice-design-trigger small{display:none}.invoice-editor-toolbar>div>div:first-child>span{display:none!important}}
+body:has(.invoice-workspace) .workspace-topbar{background:transparent!important;backdrop-filter:none!important;border-bottom-color:transparent!important;box-shadow:none!important}
+body:has(.invoice-workspace) .invoice-editor-toolbar .invoice-toolbar-icon{width:34px;height:34px;min-height:34px;background:#17191a;border-color:#ffffff18;color:#d8d8db}
+body:has(.invoice-workspace) #invoice-toolbar-host>button[aria-label="Open navigation"]{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-height:34px;flex-shrink:0;padding:0;border:1px solid #ffffff1f;border-radius:999px;background:#17191a;color:#e4e4e7}
+@media(min-width:1024px){body:has(.invoice-workspace) #invoice-toolbar-host>button[aria-label="Open navigation"]{display:none}}
+.invoice-editor-toolbar>div>div:first-child>span,
+.invoice-editor-toolbar button[aria-label="Document type and title"]{display:inline-flex!important;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 13px!important;border:1px solid #ffffff26!important;border-radius:999px!important;background:#17191a!important;color:#f4f4f5!important;font-size:12px!important;font-weight:500!important;line-height:1;white-space:nowrap}
+.invoice-editor-toolbar button[aria-label="Document type and title"]:hover{border-color:#ffffff52!important;background:#252827!important}
+.invoice-editor-toolbar button[aria-label="Document type and title"]:focus-visible{outline:2px solid #86efac!important;outline-offset:2px}
+.invoice-editor-toolbar>div>div:first-child>a{width:34px;height:34px;background:#17191a;border-color:#ffffff18}
+.invoice-workspace>section[aria-label="Invoice editor"]{max-width:684px;margin-top:30px}
+.invoice-editor-guide{max-width:724px!important;min-height:40px;margin-top:0!important;padding:9px 14px!important;border-color:#ffffff0b!important;border-radius:4px!important;background:#191a1be8!important;font-size:11px!important;line-height:20px}
+.invoice-workspace [data-invoice-paper]{border-radius:14px;box-shadow:0 16px 50px #0003}
+.invoice-workspace .invoice-editing-dock{width:max-content;max-width:calc(100vw - 24px);min-height:54px;gap:2px;padding:6px 10px;border-color:#ffffff10;background:#171717;backdrop-filter:blur(18px);box-shadow:0 12px 35px #0003}
+.invoice-editing-dock>button{display:grid;place-items:center;width:39px;height:39px;flex:none;padding:0;border:0;border-radius:50%;background:transparent;color:#969696;cursor:pointer}
+.invoice-editing-dock>button:hover{background:#ffffff0c;color:#fff}.invoice-editing-dock>button:focus-visible{outline:2px solid #d4d4d8;outline-offset:2px;color:#fff}
+/* A cover-free left-aligned invoice uses the reference's compact header. Other
+   layouts and invoices with artwork retain their existing heading treatment. */
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-header-group{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title logo' 'reference logo';gap:4px 24px;align-items:start}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-heading{display:contents!important}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-heading>.invoice-business-logo{grid-area:logo;position:static!important;width:var(--invoice-logo-size,40px)!important;height:var(--invoice-logo-size,40px)!important;justify-self:end;border-radius:12px}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-heading>input{grid-area:reference;width:100%!important;max-width:100%!important;text-align:left!important;font-size:12px!important;padding:0!important;line-height:20px}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-title{grid-area:title;min-height:29px!important;font-size:24px!important;line-height:1.2!important;font-weight:600!important;letter-spacing:-.04em!important;margin:0!important;padding:0!important}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-document-body{padding:28px 28px 0}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-parties{margin-top:56px;gap:22px;border-bottom:0}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-contact :is(input,textarea){font-size:12px;line-height:20px;border-color:#e5e5e5!important}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-contact :is(input,textarea)::placeholder{color:color-mix(in srgb,var(--invoice-ink) 70%,var(--invoice-paper))!important;opacity:1}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-dates{font-size:12px}
+@media(min-width:768px){.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-parties{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 100px}}
+@media(max-width:640px){.invoice-workspace>section[aria-label="Invoice editor"]{margin-top:20px}.invoice-editor-guide{margin:5px 4px 0!important;font-size:10px!important;line-height:17px}.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-document-body{padding:24px 20px 0}.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-parties{margin-top:38px}.invoice-editor-toolbar>div>div:first-child>span{padding:6px 10px!important}.invoice-editing-dock>button{width:37px;height:37px}}
+@media print{.invoice-editor-guide,.invoice-editing-dock{display:none!important}}
+.dashboard-dark [data-invoice-structure=shared][data-has-cover=false]:not([data-template=midnight])[data-layout="Left Aligned"] .design-header-group>textarea:not(.design-title){grid-column:1/-1}
+.invoice-editor-toolbar>div>div:last-child>div:has([aria-label="Save options"]){background:#17191a;border-color:#ffffff20;color:#ededed}
+@media(max-width:640px){
+ body:has(.invoice-workspace) .dashboard-dark .workspace-topbar{position:sticky;top:0;display:block!important;min-height:88px!important;height:auto!important;padding:8px 12px!important}
+ body:has(.invoice-workspace) #invoice-toolbar-host{position:relative;display:block!important;width:100%;min-width:0}
+ #invoice-toolbar-host>button[aria-label="Open navigation"]{position:absolute;left:0;top:0;z-index:2;display:grid;place-items:center;width:32px;height:32px;padding:6px;border:1px solid #ffffff18;border-radius:50%;background:#17191a;color:#ddd}
+ .invoice-editor-toolbar>div{display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:8px!important;margin:0;padding:0!important}
+ .invoice-editor-toolbar>div>div:first-child{margin-left:40px;min-height:32px;gap:6px}
+ .invoice-editor-toolbar>div>div:last-child{flex-basis:100%;width:100%;flex-wrap:nowrap!important;justify-content:center;gap:4px!important}
+ .invoice-editor-toolbar:has([aria-label="Save options"]) button[aria-label="Preview invoice PDF"],.invoice-editor-toolbar>div>div:last-child>.h-5{display:none!important}
+ .invoice-editor-toolbar .invoice-toolbar-icon{width:32px!important;height:32px!important;min-height:32px!important;padding:0}
+ .invoice-editor-toolbar>div>div:last-child>div:has([aria-label="Save options"]){height:32px}.invoice-editor-toolbar [aria-label="Save options"]{height:32px}.invoice-editor-toolbar button{font-size:11px}
+ .invoice-editor-toolbar>div>div:last-child>div:has([aria-label="Save options"])>button{padding-left:10px;padding-right:10px}
+ body:has(.invoice-workspace) .workspace-topbar>div:last-child:not(#invoice-toolbar-host){position:absolute;right:12px;top:8px;height:32px;gap:4px}
+ body:has(.invoice-workspace) .workspace-topbar>div:last-child:not(#invoice-toolbar-host)>:is(button,a){width:32px;height:32px;min-width:32px;padding:6px}
+ body:has(.invoice-workspace) .workspace-selector{width:32px;max-width:32px}
+ body:has(.invoice-workspace) .workspace-selector>label{position:relative;width:32px;height:32px;padding:8px}
+ body:has(.invoice-workspace) .workspace-selector select{position:absolute;inset:0;width:100%;max-width:100%;height:100%;opacity:0;cursor:pointer}
+ body:has(.invoice-workspace) .workspace-selector>label:has(select:focus-visible){outline:2px solid #ddd;outline-offset:2px}
+ body:has(.invoice-workspace) .workspace-selector>button{width:32px;height:32px;overflow:hidden;font-size:0;padding:8px}
+ body:has(.invoice-workspace) .workspace-account-avatar{display:none}
+ body:has(.invoice-workspace) .workspace-shell-main{padding-left:12px!important;padding-right:12px!important}
+ body:has(.invoice-workspace) .invoice-workspace{padding-left:0!important;padding-right:0!important}
+}
