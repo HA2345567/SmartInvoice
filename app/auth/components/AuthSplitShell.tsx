@@ -79,7 +79,7 @@ export function AuthSplitShell({
                 aria-label="SmartInvoice home"
                 className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-white"
               >
-                <LogoMarkOnly size={fixedViewport?48:22} className={fixedViewport?'auth-login-mark':''} />
+                <LogoMarkOnly size={fixedViewport?40:22} className={fixedViewport?'auth-login-mark':''} />
                 {!fixedViewport&&<span>SmartInvoice</span>}
               </Link>
             </div>

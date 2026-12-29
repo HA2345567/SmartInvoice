@@ -79,6 +79,8 @@ function SignupContent() {
 
   return (
     <AuthSplitShell
+      fixedViewport
+      videoSrc="/auth/login-background.mp4"
       eyebrow="Sign up for free!"
       title="Join SmartInvoice"
       googleLabel="Sign up with Google"
