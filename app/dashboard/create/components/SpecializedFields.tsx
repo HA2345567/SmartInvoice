@@ -130,6 +130,10 @@ export const SpecializedFields = React.memo(({ invoiceType, invoiceData, setInvo
                                 className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 h-9 text-xs"
                             />
                         </div>
+                        <label className="flex items-center justify-between gap-4 rounded-lg border border-zinc-800 p-3 md:col-span-2">
+                            <span className="text-xs text-zinc-300">Automatically create future invoices<span className="mt-1 block text-zinc-500">Enable after choosing a billing cycle and next date. New invoices stay drafts when email delivery is unavailable.</span></span>
+                            <Switch checked={invoiceData.autoRenewal === true} onCheckedChange={(enabled) => updateField('autoRenewal', enabled)} />
+                        </label>
                     </div>
                 )}
 

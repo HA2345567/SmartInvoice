@@ -67,7 +67,12 @@ export async function middleware(request: NextRequest) {
   const isAuthenticated = Boolean(token && secret && (await verifyJwtEdge(token, secret)));
 
   if (!isAuthenticated) {
-    return NextResponse.rewrite(new URL('/coming-soon', request.url));
+    const loginUrl = new URL('/auth/login', request.url);
+    // Next's development URL normalizes loopback addresses to localhost.
+    // Preserve the incoming host so login cookies stay on the requested origin.
+    loginUrl.host = request.headers.get('host') || loginUrl.host;
+    loginUrl.searchParams.set('redirect', pathname + request.nextUrl.search);
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

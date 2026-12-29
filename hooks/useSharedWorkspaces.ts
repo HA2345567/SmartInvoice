@@ -22,7 +22,7 @@ export function useSharedWorkspaces(userId?:string){
   try{
    const result=await workspaceRequest<{workspaces:SharedWorkspace[];activeWorkspaceId:string|null}>('/api/workspaces');
    if(version!==request.current)return;
-   setWorkspaces(result.workspaces);
+   setWorkspaces(Array.from(new Map(result.workspaces.map(workspace=>[workspace.id,workspace])).values()));
    setActiveId(result.activeWorkspaceId||result.workspaces.find(w=>w.ownerId===userId)?.id||'');
   }catch(e){if(version===request.current)setError(e instanceof Error?e.message:'Unable to load workspaces.');}
   finally{if(version===request.current)setLoading(false);}

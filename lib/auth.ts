@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import {founderFollowUpRecord} from './founder-follow-up';
+import {signupTrialRecords} from './trial-emails';
 import jwt from 'jsonwebtoken';
 import { NextRequest } from 'next/server';
 import { prisma } from './prisma';
@@ -114,6 +116,7 @@ export class AuthService {
       const created = await prisma.user.create({
         data: {
           email: userData.email.toLowerCase(),
+          workspaceRecords:{create:[founderFollowUpRecord(now),...signupTrialRecords(now)]},
           password: hashedPassword,
           name: userData.name,
           company: userData.company || null,
@@ -146,8 +149,8 @@ export class AuthService {
 
       return formatPrismaUser(user);
     } catch (error) {
-      console.error('Error authenticating user via Prisma:', error);
-      return null;
+      console.error('Authentication database lookup failed', {code: (error as any)?.code || 'INTERNAL'});
+      throw new AuthBackendUnavailableError();
     }
   }
 
@@ -201,8 +204,8 @@ export class AuthService {
       });
       return !!user;
     } catch (error) {
-      console.error('Error checking user existence via Prisma:', error);
-      return false;
+      console.error('Account lookup failed', {code: (error as any)?.code || 'INTERNAL'});
+      throw new AuthBackendUnavailableError();
     }
   }
 
@@ -235,6 +238,7 @@ export class AuthService {
         data: {
           email,
           name: data.name || email.split('@')[0],
+          workspaceRecords:{create:[founderFollowUpRecord(now),...signupTrialRecords(now)]},
           password: '',
           avatar: data.avatar || null,
           createdAt: now,

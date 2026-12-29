@@ -2,9 +2,13 @@ import crypto from 'crypto';
 import { prisma } from './prisma';
 import { extractInvoiceMetadata } from './invoice-pdf-mapper';
 import {deleteOwnedInvoice} from './invoice-deletion';
+import {assignDocumentNumber,invoiceNumberType,previewDocumentNumber} from './document-numbering';
 
 const invoicesCache = new Map<string, { data: any[]; expiresAt: number }>();
 const INVOICES_CACHE_TTL_MS = 10_000;
+// Number allocation must remain atomic with the write, including media snapshots.
+const invoiceWriteOptions = (metadata: Record<string, unknown>) =>
+  JSON.stringify(metadata).length > 512 * 1024 ? {timeout: 60_000} : undefined;
 export function invalidateInvoicesCache(userId:string){invoicesCache.delete(userId);}
 
 export interface InvoiceItem {
@@ -58,6 +62,9 @@ export interface Client {
   address: string;
   gstNumber?: string;
   currency: string;
+  totalInvoices?: number;
+  totalAmount?: number;
+  totalPaid?: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -217,16 +224,20 @@ export class DatabaseService {
       const [clients, grouped] = await Promise.all([
         prisma.client.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
         prisma.invoice.groupBy({
-          by: ['clientId'],
+          by: ['clientId','clientCurrency','status'],
           where: { userId, clientId: { not: null } },
           _count: { _all: true },
           _sum: { amount: true },
         }),
       ]);
-      const statsMap = new Map(grouped.map(g => [g.clientId!, { count: g._count._all, total: Number(g._sum.amount || 0) }]));
+      const statsMap = new Map<string, typeof grouped>();
+      for (const group of grouped) statsMap.set(group.clientId!, [...(statsMap.get(group.clientId!) || []),group]);
       return clients.map(c => {
-        const s = statsMap.get(c.id);
-        return { ...mapClient(c)!, totalInvoices: s?.count || 0, totalAmount: s?.total || 0 } as any;
+        const groups = statsMap.get(c.id) || [];
+        const sameCurrency = groups.filter(group=>(group.clientCurrency||'USD')===(c.currency||'USD'));
+        return { ...mapClient(c)!, totalInvoices: groups.reduce((sum,group)=>sum+group._count._all,0),
+          totalAmount: sameCurrency.reduce((sum,group)=>sum+Number(group._sum.amount||0),0),
+          totalPaid: sameCurrency.filter(group=>group.status==='paid').reduce((sum,group)=>sum+Number(group._sum.amount||0),0) };
       });
     } catch (error) {
       throw error;
@@ -331,11 +342,11 @@ export class DatabaseService {
     const metadataObj = extractInvoiceMetadata(invoiceData);
     const created = await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-number:${userId}`}))`;
-      if(await tx.invoice.findFirst({where:{userId,invoiceNumber:invoiceData.invoiceNumber},select:{id:true}}))throw Object.assign(new Error('Invoice number already exists'),{code:'P2002'});
+      const invoiceNumber=await assignDocumentNumber(tx,userId,invoiceNumberType(invoiceData.invoiceType),invoiceData.invoiceNumber,{automatic:invoiceData.autoNumber===true});
       return tx.invoice.create({
       data: {
         userId,
-        invoiceNumber: invoiceData.invoiceNumber,
+        invoiceNumber,
         clientId,
         clientName: invoiceData.clientName,
         clientEmail: invoiceData.clientEmail.toLowerCase(),
@@ -369,7 +380,7 @@ export class DatabaseService {
         updatedAt: now,
       },
     });
-    });
+    }, invoiceWriteOptions(metadataObj));
     invoicesCache.delete(userId);
     return mapInvoice(created);
   }
@@ -408,6 +419,7 @@ export class DatabaseService {
           invoiceNumber: true,
           clientName: true,
           clientEmail: true,
+          clientCurrency: true,
           amount: true,
           status: true,
           date: true,
@@ -555,12 +567,7 @@ export class DatabaseService {
       if(['paid','void'].includes(existing.status)&&['items','amount','subtotal','taxAmount','discountAmount','clientCurrency','invoiceNumber','clientName','clientEmail','metadata'].some(key=>updates[key]!==undefined))return null;
 
       const mergedMeta = extractInvoiceMetadata({ ...updates, metadata:{...(existing.metadata||{}),...(updates.metadata||{})} });
-      const updated = await prisma.$transaction(async tx=>{
-       if(updates.invoiceNumber!==undefined && updates.invoiceNumber!==existing.invoiceNumber){
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-number:${userId}`}))`;
-        if(await tx.invoice.findFirst({where:{userId,invoiceNumber:updates.invoiceNumber,id:{not:id}},select:{id:true}}))throw Object.assign(new Error('Invoice number already exists'),{code:'P2002'});
-       }
-       return tx.invoice.update({
+      const persistUpdate = (client: Pick<typeof prisma, 'invoice'>) => client.invoice.update({
         where: { id, userId, status:existing.status, updatedAt:existing.updatedAt },
         data: {
           invoiceNumber: updates.invoiceNumber ?? existing.invoiceNumber,
@@ -568,7 +575,9 @@ export class DatabaseService {
           clientEmail: updates.clientEmail ? updates.clientEmail.toLowerCase() : existing.clientEmail,
           clientCompany: updates.clientCompany ?? existing.clientCompany ?? null,
           clientAddress: updates.clientAddress ?? existing.clientAddress ?? '',
-          clientGST: updates.clientGST || updates.clientGst || existing.clientGST || null,
+          clientGST: updates.clientGST !== undefined
+            ? updates.clientGST || null
+            : updates.clientGst !== undefined ? updates.clientGst || null : existing.clientGST || null,
           clientCurrency: updates.clientCurrency ?? existing.clientCurrency,
           amount: updates.amount ?? existing.amount,
           subtotal: updates.subtotal ?? existing.subtotal,
@@ -600,7 +609,14 @@ export class DatabaseService {
           updatedAt: new Date().toISOString(),
         },
       });
-      });
+      // A single guarded UPDATE is already atomic. Avoid holding an interactive
+      // transaction open while transmitting uploaded presentation media.
+      const updated = updates.invoiceNumber !== undefined && updates.invoiceNumber !== existing.invoiceNumber
+        ? await prisma.$transaction(async tx => {
+            updates.invoiceNumber = await assignDocumentNumber(tx, userId, invoiceNumberType(updates.invoiceType || existing.invoiceType), updates.invoiceNumber, {excludeId:id});
+            return persistUpdate(tx);
+          }, invoiceWriteOptions(mergedMeta))
+        : await persistUpdate(prisma);
       invoicesCache.delete(userId);
       return mapInvoice(updated);
     } catch (error) {
@@ -620,9 +636,8 @@ export class DatabaseService {
     }
   }
 
-  static generateInvoiceNumber(userId: string): string {
-    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-    return `INV-${userId.slice(0, 4).toUpperCase()}-${Date.now().toString().slice(-4)}-${suffix}`;
+  static async generateInvoiceNumber(userId: string, type:unknown='sales'): Promise<string> {
+    return (await previewDocumentNumber(prisma,userId,invoiceNumberType(type))).number;
   }
 
   static async getAnalytics(userId: string): Promise<any> {

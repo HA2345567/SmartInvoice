@@ -1,4 +1,5 @@
 'use client';
+import {InvoiceTextarea} from './InvoiceTextarea';
 
 import { CalendarDays, Plus, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -23,9 +24,9 @@ export function InvoicePartyFields({ side, data, set, name, defaultEmail = '' }:
   return <section className="invoice-party-column">
     <p className="invoice-section-label">{business ? 'From' : 'Bill to'}</p>
     {name}
-    <input aria-label={`${prefix} email`} type="email" value={data[`${side}Email`] || defaultEmail} onChange={e => set(`${side}Email`, e.target.value)} placeholder={business ? 'email@company.com' : 'client@email.com'} />
+    <input aria-label={`${prefix} email`} type="email" value={data[`${side}Email`] ?? defaultEmail} onChange={e => set(`${side}Email`, e.target.value)} placeholder={business ? 'email@company.com' : 'client@email.com'} />
     {!business && data.clientCompany && <input aria-label="Client company" value={data.clientCompany} onChange={e => set('clientCompany', e.target.value)} />}
-    <textarea aria-label={`${prefix} address`} value={data[`${side}Address`] || ''} onChange={e => set(`${side}Address`, e.target.value)} placeholder={`${business ? 'Street address' : 'Client address'}\nCity, State, ZIP`} rows={2} />
+    <InvoiceTextarea aria-label={`${prefix} address`} value={data[`${side}Address`] || ''} onChange={e => set(`${side}Address`, e.target.value)} placeholder={`${business ? 'Street address' : 'Client address'}\nCity, State, ZIP`} rows={2} />
     <input aria-label={`${prefix} phone`} value={data[`${side}Phone`] || ''} onChange={e => set(`${side}Phone`, e.target.value)} placeholder={business ? 'Phone' : 'Phone number'} />
     <input aria-label={`${prefix} website`} value={data[`${side}Website`] || ''} onChange={e => set(`${side}Website`, e.target.value)} placeholder="Website" />
     <input aria-label={`${prefix} tax ID`} value={data[`${side}GST`] || ''} onChange={e => set(`${side}GST`, e.target.value)} placeholder="Tax ID / VAT" />

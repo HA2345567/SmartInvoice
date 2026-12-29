@@ -4,16 +4,19 @@ import {getAuthUser} from './auth-helpers';
 import {prisma} from './prisma';
 import {WORKSPACE_COOKIE,WorkspaceAccessError,workspaceErrorResponse,type WorkspaceRole} from './workspace-access';
 import {checkRateLimit} from './rate-limit';
+import {EmailService} from './email-service';
+import {renderEmailTemplate} from './email-templates';
 import {randomBytes,createHash,timingSafeEqual} from 'crypto';
+import {assertWorkspaceSeatAvailable} from './workspace-seat-limit';
 
 type Actor=NonNullable<Awaited<ReturnType<typeof getAuthUser>>>;
 type Context={params:{id:string;memberId?:string}};
 const uuid=z.string().uuid(),role=z.enum(['editor','viewer']);
 const noStore={'Cache-Control':'private, no-store'};
 function json(body:unknown,status=200){return NextResponse.json(body,{status,headers:noStore});}
-function boundary(handler:(req:NextRequest,user:Actor,context:Context)=>Promise<Response>){return async(req:NextRequest,context:Context={params:{id:''}})=>{
- try{const user=await getAuthUser(req);if(!user)return json({error:'Unauthorized'},401);return await handler(req,user,context);}
- catch(error){if(error instanceof z.ZodError||error instanceof SyntaxError)return json({error:'Invalid workspace request.'},400);return workspaceErrorResponse(error);}
+function boundary(handler:(req:NextRequest,user:Actor,context:Context)=>Promise<Response>){return async(req:NextRequest,context:any={params:{id:''}})=>{
+ try{context={...context,params:await context.params};const user=await getAuthUser(req);if(!user)return json({error:'Unauthorized'},401);return await handler(req,user,context);}
+ catch(error){if(error instanceof z.ZodError||error instanceof SyntaxError)return json({error:'Invalid workspace request.'},400);if([402,409].includes((error as any)?.status))return json({error:(error as Error).message},(error as any).status);return workspaceErrorResponse(error);}
 };}
 async function payload(req:NextRequest){const raw=await req.text();if(raw.length>10000)throw new WorkspaceAccessError('Request is too large.',413);return raw?JSON.parse(raw):{};}
 export async function ensureOwnedWorkspace(user:Actor,name?:string,store:any=prisma){
@@ -69,15 +72,36 @@ export const listWorkspaceMembers=boundary(async(_req,user,{params})=>{
 export const inviteWorkspaceMember=boundary(async(req,user,{params})=>{
  const workspace=await accessible(user,params.id,true);
  const limited=checkRateLimit(`team:invite:${user.id}`,20,60000);if(!limited.allowed)return json({error:'Please wait before inviting more members.'},429);
- const input=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),role}).parse(await payload(req));
+ const input=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),role,sendEmail:z.boolean().optional()}).parse(await payload(req));
  const token=randomBytes(32).toString('hex'),tokenHash=createHash('sha256').update(token).digest('hex');
  const invitation=await prisma.$transaction(async tx=>{
   await tx.$executeRaw`SELECT id FROM workspaces WHERE id = ${workspace.id} FOR UPDATE`;
   const existing=await tx.workspaceMember.findFirst({where:{workspaceId:workspace.id,user:{email:input.email}},select:{id:true}});
   if(existing||input.email===user.email.toLowerCase())throw new WorkspaceAccessError('This account is already a workspace member.',409);
+  await assertWorkspaceSeatAvailable(tx,workspace.ownerId,workspace.id,input.email);
   return tx.workspaceInvitation.upsert({where:{workspaceId_email:{workspaceId:workspace.id,email:input.email}},create:{workspaceId:workspace.id,email:input.email,role:input.role,tokenHash,expiresAt:new Date(Date.now()+7*86400000)},update:{role:input.role,tokenHash,expiresAt:new Date(Date.now()+7*86400000),acceptedAt:null},select:{id:true,email:true,role:true,expiresAt:true}});
  });
- return json({invitation,token,delivery:'Share this one-time invitation token with the intended recipient. No email was sent.'},201);
+ let emailSent=false;
+ if(input.sendEmail&&EmailService.isConfigured()){
+  try{
+   const baseUrl=(process.env.NEXT_PUBLIC_APP_URL||req.nextUrl.origin||'http://localhost:3000').replace(/\/+$/,'');
+   const inviteUrl=`${baseUrl}/dashboard/settings?invitation=${encodeURIComponent(invitation.id)}&token=${encodeURIComponent(token)}#team`;
+   const mailer=new EmailService();
+   emailSent=await mailer.sendEmail({
+    to:invitation.email,
+    ...renderEmailTemplate('workspace_invitation',{inviter:user.name||user.email,workspace:workspace.name,role:invitation.role,invitation_url:inviteUrl,email:invitation.email}),
+   });
+  }catch(err){
+   console.error('Workspace invitation email error:',err);
+   emailSent=false;
+  }
+ }
+ const delivery=emailSent
+  ?'Invitation email sent. You can also copy the private link below.'
+  :input.sendEmail
+   ?'Invitation created, but email delivery failed or is not configured. Copy the private link below and share it with this teammate.'
+   :'Share this one-time invitation token with the intended recipient. No email was sent.';
+ return json({invitation,token,emailSent,delivery},201);
 });
 export const changeWorkspaceMember=boundary(async(req,user,{params})=>{
  const workspace=await accessible(user,params.id,true),input=z.object({role}).parse(await payload(req));
@@ -114,7 +138,7 @@ export const acceptWorkspaceInvitation=boundary(async(req,user,{params})=>{
   const existing=await tx.workspaceMember.findUnique({where:{workspaceId_userId:{workspaceId:current.workspaceId,userId:user.id}}});
   if(current.acceptedAt){if(existing)return current.workspaceId;throw new WorkspaceAccessError('This invitation was already used. Request a new invitation.',409);}
   if(current.expiresAt<=new Date())throw new WorkspaceAccessError('Invitation expired. Request a new invitation.',410);
-  if(!existing)await tx.workspaceMember.create({data:{workspaceId:current.workspaceId,userId:user.id,role:current.role}});
+  if(!existing){const workspace=await tx.workspace.findUniqueOrThrow({where:{id:current.workspaceId},select:{ownerId:true}});await assertWorkspaceSeatAvailable(tx,workspace.ownerId,current.workspaceId);await tx.workspaceMember.create({data:{workspaceId:current.workspaceId,userId:user.id,role:current.role}});}
   await tx.workspaceInvitation.update({where:{id:current.id},data:{acceptedAt:new Date()}});
   return current.workspaceId;
  });

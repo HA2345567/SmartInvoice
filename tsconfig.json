@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "es5",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -19,9 +23,29 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next-dashboard-verify/types/**/*.ts",
+    ".next-latency-verify/types/**/*.ts",
+    ".next-invoice-reference/types/**/*.ts",
+    ".next-reference-pages/types/**/*.ts",
+    ".next-invoice-refinement/types/**/*.ts",
+    ".next-invoice-production/types/**/*.ts",
+    ".next-launch-audit/types/**/*.ts",
+    ".next-owner-console/types/**/*.ts",
+    ".next-release-final/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "artifacts",
+    ".next-*/**/*"
+  ]
 }

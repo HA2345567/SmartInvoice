@@ -13,7 +13,7 @@ export class PaymentService {
  constructor(private apiKey=process.env.RAZORPAY_KEY_ID||'',private apiSecret=process.env.RAZORPAY_KEY_SECRET||''){}
  private async request(path:string,body?:unknown):Promise<PaymentStatus>{
   if(!this.apiKey||!this.apiSecret)throw new PaymentConfigurationError('Payment provider is not configured');
-  const response=await fetch(`https://api.razorpay.com/v1/payment_links${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${this.apiKey}:${this.apiSecret}`).toString('base64')}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000),cache:'no-store'});
+  const response=await fetch(`https://api.razorpay.com/v1/payment_links${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${this.apiKey}:${this.apiSecret}`).toString('base64')}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(10000),cache:'no-store'});
   if(!response.ok)throw new Error('Payment provider request failed');
   const result=await response.json();if(typeof result.id!=='string'||typeof result.status!=='string')throw new Error('Invalid payment provider response');return result;
  }

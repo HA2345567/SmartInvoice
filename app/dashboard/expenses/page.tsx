@@ -1,6 +1,8 @@
 'use client';
+import {TableDirectorySkeleton} from '@/components/ui/dashboard-skeletons';
 import { RuneyExpenseDialog } from '../components/RuneyExpenseDialog';
 import RuneyPageOverview from '../components/RuneyPageOverview';
+import {documentCurrency} from '@/lib/document-currency';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -21,6 +23,7 @@ import {
 import { Receipt, Plus, Sparkles, Search, Filter, Calendar, DollarSign, Tag, TrendingUp, TrendingDown, ChartPie as PieChartIcon, CreditCard as Edit, Trash2, Recycle, X, Loader as Loader2, Upload, RotateCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import {useQuickCreate} from '@/hooks/use-quick-create';
 import { format } from 'date-fns';
 import { AiExpenseDropzone } from '@/components/ai/expenses/AiExpenseDropzone';
 import { AiExpenseReview, ExpenseItem } from '@/components/ai/expenses/AiExpenseReview';
@@ -35,6 +38,10 @@ interface Expense {
   date: string;
   vendor?: string;
   notes?: string;
+  projectId?: string;
+  vendorDomain?: string;
+  paymentMethod?: string;
+  receiptUrl?: string;
   isRecurring: boolean;
   recurringFrequency?: string;
   tags?: string[];
@@ -76,6 +83,8 @@ export default function ExpensesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [receiptFirst,setReceiptFirst]=useState(false);
+  useQuickCreate('/dashboard/expenses',mode=>{resetForm();setReceiptFirst(mode==='receipt');setIsAddDialogOpen(true);});
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [saving, setSaving] = useState(false);
@@ -221,6 +230,7 @@ export default function ExpensesPage() {
     category: '',
     date: new Date().toISOString().split('T')[0],
     vendor: '',
+    projectId: '', vendorDomain: '', paymentMethod: 'Card', receiptUrl: '',
     notes: '',
     isRecurring: false,
     recurringFrequency: '',
@@ -417,6 +427,7 @@ export default function ExpensesPage() {
       category: expense.category,
       date: expense.date,
       vendor: expense.vendor || '',
+      projectId: expense.projectId || '', vendorDomain: expense.vendorDomain || '', paymentMethod: expense.paymentMethod || 'Card', receiptUrl: expense.receiptUrl || '',
       notes: expense.notes || '',
       isRecurring: expense.isRecurring,
       recurringFrequency: expense.recurringFrequency || '',
@@ -432,6 +443,7 @@ export default function ExpensesPage() {
       category: '',
       date: new Date().toISOString().split('T')[0],
       vendor: '',
+    projectId: '', vendorDomain: '', paymentMethod: 'Card', receiptUrl: '',
       notes: '',
       isRecurring: false,
       recurringFrequency: '',
@@ -471,18 +483,11 @@ export default function ExpensesPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-          <p style={{ color: '#939ea9' }}>Loading expenses...</p>
-        </div>
-      </div>
-    );
+    return <TableDirectorySkeleton />;
   }
 
   return (
-    <div className="workspace-page space-y-6">
+    <div className="workspace-page reference-expenses space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
@@ -503,25 +508,26 @@ export default function ExpensesPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <span id="overview-controls-expenses"/>
           <Button
             variant="outline"
             onClick={() => fetchExpenses(true)}
             disabled={refreshing}
-            className="border-dashboard-border hover:bg-white/5 text-white"
+            className="reference-secondary border-dashboard-border hover:bg-white/5 text-white"
             style={{ borderRadius: '9999px' }}
           >
             <RotateCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin text-[#d4d4d8]' : ''}`} />
             {refreshing ? 'Syncing...' : 'Sync'}
           </Button>
 
-          <button onClick={()=>{resetForm();setIsAddDialogOpen(true);}} className="runey-primary"><Plus className="h-4 w-4"/>Add</button><RuneyExpenseDialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} value={formData} onChange={setFormData} onSave={handleAddExpense} busy={saving} categories={CATEGORIES}/>
+          <button onClick={()=>{resetForm();setReceiptFirst(false);setIsAddDialogOpen(true);}} className="runey-primary"><Plus className="h-4 w-4"/>Add</button><RuneyExpenseDialog receiptFirst={receiptFirst} open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} value={formData} onChange={setFormData} onSave={handleAddExpense} busy={saving} categories={CATEGORIES}/>
         </div>
       </div>
 
       <RuneyPageOverview kind="expenses" records={expenses} />
 
-      <details className="rounded-2xl border border-white/5 bg-[#151515] p-4"><summary className="cursor-pointer text-xs text-zinc-500">Receipt tools</summary>{/* AI Receipt Scanning Area */}
-      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }} className="p-6">
+      <details className="rounded-2xl border border-white/5 bg-[#262626] p-4"><summary className="cursor-pointer text-xs text-zinc-500">Receipt tools</summary>{/* AI Receipt Scanning Area */}
+      <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }} className="p-6">
         <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
           <Sparkles className="w-5 h-5" style={{ color: '#d4d4d8' }} />
           AI Receipt Scanner
@@ -547,7 +553,7 @@ export default function ExpensesPage() {
 
       </details>{/* Category Breakdown */}
       {summary && Object.keys(summary.categoryBreakdown).length > 0 && (
-        <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
+        <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}>
           <CardHeader>
             <CardTitle className="text-white flex items-center text-sm font-bold">
               <PieChartIcon className="w-4 h-4 mr-2" style={{ color: '#d4d4d8' }} />
@@ -556,16 +562,21 @@ export default function ExpensesPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {Object.entries(summary.categoryBreakdown)
-                .sort((a, b) => b[1] - a[1])
-                .map(([category, amount]) => (
+              {Object.values(expenses.reduce<Record<string,{category:string;currency:string;amount:number}>>((groups,expense)=>{
+                const category=expense.category||'Other',currency=documentCurrency(expense.currency),key=JSON.stringify([category,currency]);
+                groups[key] ||= {category,currency,amount:0};
+                groups[key].amount+=Number(expense.amount)||0;
+                return groups;
+              },{}))
+                .sort((a, b) => a.currency.localeCompare(b.currency)||b.amount-a.amount)
+                .map(({category, currency, amount}) => (
                   <div
-                    key={category}
+                    key={`${category}-${currency}`}
                     className="p-3 rounded-lg"
-                    style={{ background: '#1f2024', borderLeft: `3px solid ${getCategoryColor(category)}` }}
+                    style={{ background: '#303030', borderLeft: `3px solid ${getCategoryColor(category)}` }}
                   >
                     <p className="text-xs font-bold" style={{ color: '#939ea9' }}>{category}</p>
-                    <p className="text-lg font-bold text-white">{formatCurrency(amount)}</p>
+                    <p className="text-lg font-bold text-white">{formatCurrency(amount,currency)}</p>
                   </div>
                 ))}
             </div>
@@ -581,7 +592,7 @@ export default function ExpensesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-12 pl-10 text-white"
-            style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
+            style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}
             placeholder="Search expenses..."
           />
         </div>
@@ -589,7 +600,7 @@ export default function ExpensesPage() {
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
           className="h-10 w-full min-w-0 px-3 text-white sm:w-auto sm:min-w-[180px]"
-          style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}
+          style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}
         >
           <option value="all">All Categories</option>
           {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -597,7 +608,7 @@ export default function ExpensesPage() {
       </div>
 
       {/* Expenses List */}
-      <Card style={{ background: '#1c1c1f', border: '1px solid #3b424a', borderRadius: '8px' }}>
+      <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}>
         <CardContent className="p-0">
           {filteredExpenses.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -612,18 +623,18 @@ export default function ExpensesPage() {
               {filteredExpenses.map((expense) => (
                 <div
                   key={expense.id}
-                  className="flex items-center justify-between p-4 hover:bg-white/5 transition-colors"
+                  className="flex min-w-0 flex-col items-stretch gap-4 p-4 hover:bg-white/5 transition-colors sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
                     <div
-                      className="w-12 h-12 rounded-lg flex items-center justify-center"
+                      className="w-12 h-12 shrink-0 rounded-lg flex items-center justify-center"
                       style={{ background: `${getCategoryColor(expense.category)}20` }}
                     >
                       <Receipt className="w-5 h-5" style={{ color: getCategoryColor(expense.category) }} />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-white">{expense.description}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="break-words font-bold text-white">{expense.description}</p>
                         {expense.aiCategorized && (
                           <Badge
                             variant="outline"
@@ -645,7 +656,7 @@ export default function ExpensesPage() {
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <Badge
                           variant="outline"
                           className="text-xs"
@@ -669,7 +680,7 @@ export default function ExpensesPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                     <div className="text-right">
                       <p className="text-lg font-bold text-white">{formatCurrency(expense.amount, expense.currency)}</p>
                     </div>
@@ -678,6 +689,7 @@ export default function ExpensesPage() {
                         variant="ghost"
                         size="icon"
                         onClick={() => openEditDialog(expense)}
+                        aria-label={`Edit expense ${expense.description}`}
                         style={{ color: '#939ea9' }}
                       >
                         <Edit className="w-4 h-4" />
@@ -686,6 +698,7 @@ export default function ExpensesPage() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDeleteExpense(expense.id)}
+                        aria-label={`Delete expense ${expense.description}`}
                         style={{ color: '#ef4444' }}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -699,87 +712,8 @@ export default function ExpensesPage() {
         </CardContent>
       </Card>
 
-      {/* Edit Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-md" style={{ background: '#1c1c1f', border: '1px solid #3b424a' }}>
-          <DialogHeader>
-            <DialogTitle className="text-white">Edit Expense</DialogTitle>
-            <DialogDescription style={{ color: '#939ea9' }}>
-              Update expense details
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Description</Label>
-              <Input
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="h-12 text-white"
-                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Amount</Label>
-                <Input
-                  type="number"
-                  value={formData.amount}
-                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                  className="h-12 text-white"
-                  style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Category</Label>
-                <select
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full h-12 px-3 text-white"
-                  style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
-                >
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Date</Label>
-              <Input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="h-12 text-white"
-                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm font-bold" style={{ color: '#939ea9' }}>Vendor</Label>
-              <Input
-                value={formData.vendor}
-                onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
-                className="h-12 text-white"
-                style={{ background: '#1f2024', border: '1px solid #3b424a', borderRadius: '8px' }}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setIsEditDialogOpen(false)}
-              style={{ color: '#939ea9' }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleEditExpense}
-              disabled={saving}
-              className="font-bold text-sm"
-              style={{ background: '#d4d4d8', color: '#000', borderRadius: '9999px' }}
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save Changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RuneyExpenseDialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} value={formData} onChange={setFormData} onSave={handleEditExpense} busy={saving} categories={CATEGORIES} editing />
+
     </div>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import {TableDirectorySkeleton} from '@/components/ui/dashboard-skeletons';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -219,16 +220,7 @@ export default function TaxCenterPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[420px]">
-        <div className="text-center">
-          <Loader2 className="w-9 h-9 animate-spin mx-auto mb-4" style={{ color: '#d4d4d8' }} />
-          <p className="text-sm font-medium tracking-wide" style={{ color: '#939ea9' }}>
-            Compiling GST/VAT liabilities & tax schedules...
-          </p>
-        </div>
-      </div>
-    );
+    return <TableDirectorySkeleton />;
   }
 
   return (
@@ -531,7 +523,7 @@ export default function TaxCenterPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="bg-[#08090a] border-b border-dashboard-border text-xs font-bold text-[#939ea9] uppercase tracking-wider">
+                  <tr className="bg-[#212121] border-b border-dashboard-border text-xs font-bold text-[#939ea9] uppercase tracking-wider">
                     <th className="text-left p-4">Invoice</th>
                     <th className="text-left p-4">Client</th>
                     <th className="text-left p-4">Date</th>

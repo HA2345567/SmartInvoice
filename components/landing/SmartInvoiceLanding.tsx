@@ -2,8 +2,8 @@
 
 import { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowUp, ArrowUpRight, Check, ChevronRight, Menu, MessageCircle, Plus, X } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ArrowUp, ArrowUpRight, ChevronRight, Menu, MessageCircle, Plus, X } from 'lucide-react';
+import WorkspacePricing from './WorkspacePricing';
 import { faqItems } from './landing-data';
 import FeatureShowcases from './FeatureShowcases';
 import { LandingOverview } from './LandingOverview';
@@ -22,7 +22,6 @@ function SectionTitle({title,description,center=false}:{title:React.ReactNode;de
 export default function SmartInvoiceLanding(){
  const [menuOpen,setMenuOpen]=useState(false);
  const [openFaq,setOpenFaq]=useState<number|null>(null);
- const [plan,setPlan]=useState<string|null>(null);
  const menuToggle=useRef<HTMLButtonElement>(null);
 
  useEffect(()=>{if(!menuOpen)return;const close=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape'){setMenuOpen(false);menuToggle.current?.focus();}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[menuOpen]);
@@ -41,7 +40,7 @@ export default function SmartInvoiceLanding(){
 
    <InvoiceDesignShowcase/>
 
-   <section id="pricing" className="sl-section sl-shell"><SectionTitle center title="Choose your next step." description="Create your first invoice for free. Grow into a workspace when it makes sense."/><div className="sl-pricing-grid"><article className="sl-price-card"><div className="sl-plan-label">Free<span>Available now</span></div><div className="sl-plan-body"><p className="sl-plan-price">$0<small>to start</small></p><p>For a clear invoice and a PDF you can send yourself.</p><ul>{['Guest invoice creation','Editable designs and business logo','Tax, discounts and currency settings','PDF download'].map(item=><li key={item}><Check/>{item}</li>)}</ul><Link href={creatorHref} className="sl-button sl-secondary">Start creating<ArrowUpRight/></Link></div></article><article className="sl-price-card is-featured"><div className="sl-plan-label">Pro<span>Planned</span></div><div className="sl-plan-body"><p className="sl-plan-price sl-price-coming">In development</p><p>For independent businesses that want a more tailored workflow.</p><ul>{['Planned branding refinements','Planned reusable workflow tools','Paid limits to be announced','No paid checkout available yet'].map(item=><li key={item}><Check/>{item}</li>)}</ul><button type="button" onClick={()=>setPlan('Pro')} className="sl-button sl-primary">Explore planned Pro<ArrowUpRight/></button></div></article></div><div className="sl-pricing-team"><p>Thinking about a shared workspace?</p><button type="button" onClick={()=>setPlan('Team')}>Explore planned Team<ArrowUpRight aria-hidden="true"/></button></div><p className="sl-pricing-note">Pro and Team are previews, not active subscriptions. Prices and availability will be announced before checkout opens.</p></section>
+   <WorkspacePricing/>
 
 
 
@@ -53,10 +52,9 @@ export default function SmartInvoiceLanding(){
 
   <footer className="sl-footer sl-shell sl-footer-redesign">
    <div className="sl-footer-invitation"><div><span className="sl-footer-kicker">Your next invoice starts here</span><h2>Good work.<br/>Beautifully invoiced.</h2></div><div><p>Your details, your style.<br/>Ready to send in a few simple steps.</p><Link href={creatorHref} className="sl-button sl-primary">Create a free invoice<ArrowUpRight/></Link></div></div>
-   <div className="sl-footer-directory"><div className="sl-footer-identity"><Brand/><p>Invoicing and everyday business,<br/>in one thoughtful workspace.</p><a href={supportHref}>Let’s talk<ArrowUpRight aria-hidden="true"/></a></div><nav className="sl-footer-links" aria-label="Footer navigation">{[{title:'Product',links:[['Invoice builder',creatorHref],['Templates','#templates'],['Pricing','#pricing'],['Dashboard','/dashboard']]},{title:'Resources',links:[['Common questions','#faq'],['Workspace help','/dashboard/help'],['Contact',supportHref]]},{title:'Your workspace',links:[['Sign in','/auth/login'],['Create an account','/auth/signup'],['Customers','/dashboard/clients'],['Projects','/dashboard/projects']]}].map(column=><div key={column.title}><h3>{column.title}</h3>{column.links.map(([name,href])=>href.startsWith('/')?<Link key={name} href={href}>{name}</Link>:<a key={name} href={href}>{name}</a>)}</div>)}</nav></div>
+   <div className="sl-footer-directory"><div className="sl-footer-identity"><Brand/><p>Invoicing and everyday business,<br/>in one thoughtful workspace.</p><a href={supportHref}>Let’s talk<ArrowUpRight aria-hidden="true"/></a></div><nav className="sl-footer-links" aria-label="Footer navigation">{[{title:'Product',links:[['Invoice builder',creatorHref],['Templates','#templates'],['Pricing','#pricing'],['Dashboard','/dashboard']]},{title:'Resources',links:[['Common questions','#faq'],['Workspace help','#faq'],['Contact',supportHref]]},{title:'Your workspace',links:[['Sign in','/auth/login'],['Create an account','/auth/signup'],['Customers','/dashboard/clients'],['Projects','/dashboard/projects']]}].map(column=><div key={column.title}><h3>{column.title}</h3>{column.links.map(([name,href])=>href.startsWith('/')?<Link key={name} href={href}>{name}</Link>:<a key={name} href={href}>{name}</a>)}</div>)}</nav></div>
    <div className="sl-footer-meta"><span>© {new Date().getFullYear()} SmartInvoice</span><nav aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="#tax-note">Tax disclaimer</a></nav><a href="#top">Back to top<ArrowUp aria-hidden="true"/></a></div>
   </footer>
 
-  <Dialog open={Boolean(plan)} onOpenChange={open=>{if(!open)setPlan(null);}}><DialogContent className="sl-plan-dialog" data-theme="dark"><DialogHeader><DialogTitle>{plan} is taking shape.</DialogTitle><DialogDescription>This is a preview of a planned offering. Pricing, limits and availability have not been announced, and this does not start a paid subscription.</DialogDescription></DialogHeader><p>Tell us about your workflow so we can understand what would be useful for you.</p><a href={`${supportHref}?subject=${encodeURIComponent(`SmartInvoice ${plan} enquiry`)}`} className="sl-button sl-primary">Ask about {plan}<ArrowUpRight/></a><button type="button" className="sl-button sl-secondary" onClick={()=>setPlan(null)}>Keep exploring</button></DialogContent></Dialog>
  </div>;
 }

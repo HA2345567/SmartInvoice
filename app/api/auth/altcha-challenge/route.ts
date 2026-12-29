@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic='force-dynamic';
 import crypto from 'crypto';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getAltchaSecret } from '@/lib/altcha';
 
 export async function GET(request: NextRequest) {
     try {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const secret = process.env.ALTCHA_API_SECRET || (process.env.NODE_ENV !== 'production' ? 'dev-altcha-secret' : '');
+        const secret = getAltchaSecret();
         if (!secret) {
             return NextResponse.json({ error: 'ALTCHA is not configured' }, { status: 503 });
         }

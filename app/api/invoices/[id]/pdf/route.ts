@@ -3,7 +3,7 @@ import {getWorkspaceUser} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { DatabaseService } from '@/lib/database';
 import { AuthService } from '@/lib/auth';
-import { PremiumPDFGenerator } from '@/lib/pdf-generator';
+import { generateInvoiceDocumentPdf } from '@/lib/invoice-document-pdf';
 import { mapInvoiceToPdfData } from '@/lib/invoice-pdf-mapper';
 
 async function GETHandler(
@@ -21,13 +21,13 @@ async function GETHandler(
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
     }
 
-    const generator = new PremiumPDFGenerator();
-    const pdfBuffer = generator.generatePDF(mapInvoiceToPdfData(invoice, user));
+    const pdfBuffer = await generateInvoiceDocumentPdf(mapInvoiceToPdfData(invoice, user));
     const safeNumber = String(invoice.invoiceNumber || 'document').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'document';
 
     return new NextResponse(pdfBuffer as any, {
       headers: {
         'Content-Type': 'application/pdf',
+        'Cache-Control': 'private, no-store',
         'Content-Disposition': `attachment; filename="invoice-${safeNumber}.pdf"`,
       },
     });

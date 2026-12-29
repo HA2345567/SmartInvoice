@@ -1,0 +1,17 @@
+.settings-reference-nav{
+ max-height:calc(100dvh - 112px);
+ overflow-y:auto;
+ scrollbar-width:thin;
+ scrollbar-color:#424442 transparent;
+ padding-right:4px;
+}
+.settings-reference-nav a{border-radius:10px;flex-shrink:0}
+.settings-account-panel{min-width:0}
+.settings-reference-body{width:100%;min-width:0}
+@media(min-width:641px) and (max-width:1200px){
+ .settings-reference{grid-template-columns:160px minmax(0,1fr);gap:22px}
+}
+@media(max-width:640px){
+ .settings-reference-nav{max-height:none;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px}
+ .settings-reference-nav a{border-radius:999px}
+}

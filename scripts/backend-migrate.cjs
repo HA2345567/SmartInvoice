@@ -18,6 +18,10 @@ async function main(){
  const hasWorkspaceRecords=tables.includes('workspace_records');
  const workspaceKindCheck=hasWorkspaceRecords?await db.$queryRaw`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='workspace_records'::regclass AND conname='workspace_records_kind_check'`:[];
  if(!hasWorkspaceRecords||!workspaceKindCheck[0]?.definition?.includes('document-share-quotes')||!workspaceKindCheck[0]?.definition?.includes('billing'))migrations.push('0010_document_sharing_records');
+ if(!hasWorkspaceRecords||!['proposal-delivery','proposal-public','proposal-acceptance'].every(kind=>workspaceKindCheck[0]?.definition?.includes(kind)))migrations.push('0011_proposal_sharing_records');
+ if(!hasWorkspaceRecords||!['client-contacts','project-workspace'].every(kind=>workspaceKindCheck[0]?.definition?.includes(kind)))migrations.push('0013_workspace_details');
+ const expenseColumns=await db.$queryRaw`SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='expenses'`;
+ if(!['projectid','vendordomain'].every(name=>expenseColumns.some(column=>column.column_name===name)))migrations.push('0012_expense_project_details');
  const sharedTables=['workspaces','workspace_members','workspace_invitations'];
  const sharedCount=sharedTables.filter(t=>tables.includes(t)).length;
  if(sharedCount!==0&&sharedCount!==3)throw new Error('Partial shared-workspace migration detected; manual schema review required.');

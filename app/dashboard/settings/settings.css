@@ -14,3 +14,27 @@
 .settings-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:230px;padding:24px;border:1px dashed #303236;border-radius:13px;text-align:center}.settings-empty>svg{width:25px;height:25px;margin-bottom:18px;color:#85868b}.settings-empty h3{font-size:14px;font-weight:600}.settings-empty p{margin:8px 0 18px;font-size:11px;line-height:1.5;color:#808186}.settings-reference button:focus-visible,.settings-reference a:focus-visible{outline:2px solid #a1a1aa;outline-offset:3px}
 @media(max-width:850px){.settings-reference{grid-template-columns:170px minmax(0,1fr);gap:22px;padding-right:0}.settings-reference-card{padding:20px}.settings-reference-header{align-items:flex-start;flex-wrap:wrap}}
 @media(max-width:640px){.settings-reference{grid-template-columns:1fr;padding-top:18px}.settings-reference-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:4px}.settings-reference-nav a{font-size:11px;min-height:32px;padding:7px 10px}.settings-reference-header h1{font-size:22px}}
+@media(max-width:640px){.settings-reference-nav{max-width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:8px}.settings-reference-nav a{flex:none;white-space:nowrap}.settings-reference-card .grid-cols-2{grid-template-columns:minmax(0,1fr)}.settings-reference-card .flex.items-end{flex-wrap:wrap}.settings-reference-card .flex-1{min-width:0}.settings-reference-card .settings-muted{overflow-wrap:anywhere}}
+
+/* Keep small settings labels legible against charcoal surfaces. */
+.settings-reference-nav a,
+.settings-reference :is(.settings-muted,.settings-field,.text-zinc-500,.text-zinc-600),
+.settings-reference [role=tab]:not([data-state=active]) { color:var(--app-muted,#b4b4b4); }
+.settings-reference-nav { scroll-padding-inline:8px; }
+.settings-reference-nav a:focus-visible { outline-offset:-2px; }
+@media(max-width:640px) {
+  .settings-reference-body [role=tablist] { display:flex; max-width:100%; overflow-x:auto; }
+  .settings-reference-body [role=tab] { flex-shrink:0; }
+}
+
+.settings-reference-body { overflow-wrap:anywhere; }
+.settings-account-content, .settings-account-content .runey-settings-body { min-width:0; }
+@media(max-width:640px) {
+  .settings-account-content .workspace-page { padding-inline:0; }
+  .settings-account-content .flex-1 { min-width:0; }
+  .settings-account-content .runey-settings-layout { grid-template-columns:minmax(0,1fr); }
+  .settings-account-content .runey-settings-nav { max-width:100%; overflow-x:auto; }
+  .settings-account-content .runey-settings-link { flex-shrink:0; }
+  .settings-reference-card .settings-owner { flex-shrink:0; }
+  .settings-reference-card > div > .flex.items-center { flex-wrap:wrap; }
+}

@@ -24,7 +24,7 @@ async function main(){
   check((await call('/api/invoices/preview','POST',{items:[{description:'Work',quantity:1,rate:-1}]})).status,400);
   check((await call('/api/invoices/preview','POST',{items:[{description:'Work',quantity:1,rate:100}],date:'2026-02-31'})).status,400);
   const password=randomBytes(18).toString('hex');
-  for(const id of ids)await db.user.create({data:{id,email:`http-check-${id}@example.invalid`,name:'Temporary HTTP verification',password:await bcrypt.hash(password,12),aiApiKey:'test-marker-not-a-real-key'}});
+  for(const id of ids)await db.user.create({data:{id,email:`http-check-${id}@example.invalid`,name:'Temporary HTTP verification',password:await bcrypt.hash(password,12),aiApiKey:'test-marker-not-a-real-key',createdAt:new Date().toISOString()}});
   const cookies:string[]=[];
   for(const id of ids){const login=await call('/api/auth/login','POST',{email:`http-check-${id}@example.invalid`,password});check(login.status,200);check(login.data.user.aiApiKey,undefined);const token=login.response.headers.get('set-cookie')?.match(/(?:^|,\s*)auth-token=([^;]+)/)?.[1];assert.ok(token,'Login must issue auth cookie');cookies.push('auth-token='+token);}
   check((await call('/api/auth/signup','POST',{name:'X',email:'invalid',password:'x'})).status,400);

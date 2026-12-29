@@ -17,6 +17,8 @@
 
 # next.js
 /.next/
+/.next-owner-console/
+/.next-audit-backup-*/
 /.next-backend-verify/
 /.next-verify-final/
 /out/
@@ -65,3 +67,10 @@ Thumbs.db
 .env
 .env.*
 .vercel
+
+# Isolated Next.js verification output
+/.next-*/
+.env*
+/.backups/
+# Bun is the release package manager; avoid a stale competing npm lock.
+/package-lock.json

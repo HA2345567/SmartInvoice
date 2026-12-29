@@ -1,5 +1,15 @@
 # SmartInvoice backend deployment status
 
+> Current launch decision (29 December 2026): see [Launch readiness](docs/LAUNCH-READINESS.md) and [Polar setup](docs/POLAR-SETUP.md). The historical stack, pricing, provider configuration and test counts below are superseded by those records. Next 15.5.31 is deployed, the dependency audit is clear, email scheduling is active, an isolated backup restore passed, and live Google sign-in passed after credential replacement. Operational follow-ups and assessment limits are recorded in the launch report; payment activation remains separate.
+
+## Latest compiled-server verification
+
+The signature editor now bundles the official Great Vibes font and its SIL Open Font License locally. Production builds use next/font/local and complete without requesting Google Fonts. The production build passed compilation, type checking, lint, all 49 static pages, and build tracing in an isolated .next-backend-verify output directory.
+
+The latest verification passed 157 unit tests (3,170 assertions) and 149 PostgreSQL/provider integration checks. The compiled server passed 91 authenticated HTTP smoke checks and 38 invoice HTTP QA checks. Integration accounts were rolled back or deleted. Provider delivery used local SMTP and payment stubs, with no real email or payment.
+
+These results supersede the earlier font-build blocker. Actual provider availability, production cron scheduling, backup recovery, and deployment capacity require environment-specific evidence.
+
 This is a verification record and deployment guide, not a production-readiness certification.
 
 ## Stack and target

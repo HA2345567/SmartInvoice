@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import animate from 'tailwindcss-animate';
 
 const config: Config = {
   darkMode: ['class'],
@@ -35,9 +36,9 @@ const config: Config = {
   		},
   		colors: {
 			dashboard: {
-				base: '#08090a',
-				surface: '#0d0e10',
-				raised: '#111114',
+				base: 'var(--app-canvas)',
+				surface: 'var(--app-surface)',
+				raised: 'var(--app-raised)',
 				border: 'rgba(255, 255, 255, 0.09)',
 			},
   			background: 'hsl(var(--background))',
@@ -115,6 +116,6 @@ const config: Config = {
   		}
   	}
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [animate],
 };
 export default config;

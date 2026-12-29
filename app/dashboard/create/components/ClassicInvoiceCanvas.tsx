@@ -1,18 +1,21 @@
 'use client';
 import { InvoiceTotalsEditor, InvoiceSignature } from './InvoiceTotalsEditor';
 
-import { Plus, Trash2 } from 'lucide-react';
+import { LayoutTemplate, Plus, Trash2 } from 'lucide-react';
 import { InvoiceBusinessLogo } from './InvoiceBusinessLogo';
+import { InvoiceHeaderCover } from './InvoiceHeaderCover';
 
-export function ClassicInvoiceCanvas({ data, set, user, clientSearch, onClientSearch, totals, addItem, updateItem, removeItem, onTotals }: {
+export function ClassicInvoiceCanvas({ data, set, user, clientSearch, onClientSearch, totals, addItem, updateItem, removeItem, onTotals, onCatalog }: {
   data: any; set: (key: string, value: any) => void; user: any; clientSearch: string; onClientSearch: (value: string) => void;
   totals: { subtotal: number; discountAmount: number; taxAmount: number; total: number };
   addItem: () => void; updateItem: (id: string, field: any, value: any) => void; removeItem: (id: string) => void; onTotals: () => void;
+  onCatalog?: () => void;
 }) {
   const decimals = [0, 2, 3].includes(Number(data.amountDecimals)) ? Number(data.amountDecimals) : 2;
   const money = (value: number) => `${data.clientCurrency || '$'}${Number(value || 0).toLocaleString('en-US', {minimumFractionDigits:decimals,maximumFractionDigits:decimals})}`;
   const field = (key: string, label: string, placeholder: string, fallback = '') => <input aria-label={label} value={data[key] || fallback} onChange={e => set(key, e.target.value)} placeholder={placeholder}/>;
   return <div className="classic-invoice-frame">
+    <InvoiceHeaderCover data={data} className="invoice-classic-cover" />
     <header className="classic-invoice-heading">
       <div><input aria-label="Document title" className="classic-invoice-title" value={data.invoiceTitle || 'INVOICE'} onChange={e => set('invoiceTitle',e.target.value)}/>
         {field('companyName','Business name','Your business',user?.company || user?.name || '')}
@@ -38,7 +41,7 @@ export function ClassicInvoiceCanvas({ data, set, user, clientSearch, onClientSe
         <td><input aria-label={`Item ${index+1} price`} type="number" min="0" step="0.01" value={item.rate || ''} placeholder="0.00" onChange={e => updateItem(item.id,'rate',Number(e.target.value))}/></td>
         <td><span>{money(item.amount)}</span>{data.items.length > 1 && <button aria-label={`Remove line item ${index+1}`} onClick={() => removeItem(item.id)}><Trash2 size={12}/></button>}</td></tr>)}
     </tbody></table></div>
-    <button className="classic-add-item" onClick={addItem}><Plus size={12}/>Add line item</button>
+    <div className="invoice-line-actions" data-pdf-hide><button type="button" className="classic-add-item" onClick={addItem}><Plus size={12}/>Add line item</button>{onCatalog&&<button type="button" className="classic-add-item" onClick={onCatalog}><LayoutTemplate size={12}/>From catalog</button>}</div>
     <div className="classic-invoice-totals"><InvoiceTotalsEditor data={data} set={set} totals={totals}/></div>
     <InvoiceSignature data={data} set={set}/>
     {data.showPaymentDetails !== false && data.paymentNotes && <section className="classic-invoice-notes"><h3>PAYMENT DETAILS</h3><textarea aria-label="Payment notes" rows={3} value={data.paymentNotes} onChange={e => set('paymentNotes',e.target.value)}/></section>}

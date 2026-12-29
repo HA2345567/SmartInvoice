@@ -100,43 +100,20 @@ export class AIAgentService {
     static async executeFollowUp(userId: string, action: FollowUpAction): Promise<boolean> {
         const result=await processScheduledReminder(prisma,action.invoiceId,new Date(),async invoice=>{
         const recipientEmail=invoice.clientEmail.trim();
-        const safeHtml = this.escapeHtml(action.body).replace(/\n/g, '<br/>');
-        let emailSent = false;
-
-        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-            try {
-                const { EmailService } = await import('@/lib/email-service');
-                const emailService = new EmailService();
-                emailSent = await emailService.sendEmail({
-                    to: recipientEmail,
-                    subject: action.subject,
-                    html: safeHtml,
-                });
-            } catch (smtpErr: any) {
-                console.warn('[AI Agent] SMTP dispatch warning:', smtpErr?.message || smtpErr);
-            }
+        const { EmailService } = await import('@/lib/email-service');
+        if (!EmailService.isConfigured()) {
+            throw new Error('Email delivery failed or no email provider (Resend/SMTP) is configured');
         }
 
-        if (!emailSent && process.env.RESEND_API_KEY) {
-            try {
-                const { Resend } = await import('resend');
-                const resend = new Resend(process.env.RESEND_API_KEY);
-                const res = await resend.emails.send({
-                    from: process.env.EMAIL_FROM || 'SmartInvoice AI <ai@onboarding.resend.dev>',
-                    to: [recipientEmail],
-                    subject: action.subject,
-                    html: safeHtml,
-                });
-                if (!res?.error) {
-                    emailSent = true;
-                }
-            } catch (emailErr: any) {
-                console.warn('[AI Agent] Resend email warning:', emailErr?.message || emailErr);
-            }
-        }
+        const emailService = new EmailService();
+        const emailSent = await emailService.sendEmail({
+            to: recipientEmail,
+            subject: action.subject,
+            text: action.body,
+        });
 
         if (!emailSent) {
-            throw new Error('Email delivery failed or no email provider (SMTP/Resend) is configured');
+            throw new Error('Email delivery failed. Check server delivery logs before retrying.');
         }
 
         return true;

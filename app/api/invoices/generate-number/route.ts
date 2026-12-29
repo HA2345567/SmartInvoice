@@ -13,9 +13,9 @@ async function GETHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const invoiceNumber = DatabaseService.generateInvoiceNumber(user.id);
+    const invoiceNumber = await DatabaseService.generateInvoiceNumber(user.id,request.nextUrl.searchParams.get('type')||'sales');
     
-    return NextResponse.json({ invoiceNumber });
+    return NextResponse.json({ invoiceNumber },{headers:{'Cache-Control':'private, no-store'}});
   } catch (error) {
     console.error('Generate invoice number error:', error);
     return NextResponse.json({ error: 'Failed to generate invoice number' }, { status: 500 });

@@ -6,7 +6,7 @@ afterEach(()=>{globalThis.fetch=originalFetch;});
 describe('delivery acceptance',()=>{
  it('requires affirmative SMTP acceptance and no rejected/deferred recipients',async()=>{
   for(const [receipt,expected] of [[{accepted:[],rejected:['a@example.test']},false],[{accepted:['a@example.test'],rejected:[]},true],[{accepted:['a@example.test'],pending:['b@example.test']},false],[{},false]] as const){
-   const service=new EmailService();(service as any).transporter={sendMail:async()=>receipt};
+   const service=new EmailService({host:'smtp.example.test',port:587,secure:false,auth:{user:'test',pass:'test'}});(service as any).transporter={sendMail:async()=>receipt};
    expect(await service.sendEmail({to:'a@example.test',subject:'test',html:'test'})).toBe(expected);
   }
  });

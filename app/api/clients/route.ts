@@ -1,3 +1,4 @@
+import {clientInput} from "@/lib/client-input";
 import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
@@ -32,24 +33,11 @@ async function POSTHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const data = await request.json().catch(() => null);
+    const parsed = clientInput.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: "Invalid client details", issues: parsed.error.flatten().fieldErrors }, { status: 400 });
+    const data = parsed.data;
     if (!data || typeof data !== 'object') {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
-    }
-
-    // Validate required fields
-    if (!data.name || !data.email) {
-      return NextResponse.json({
-        error: 'Name and email are required'
-      }, { status: 400 });
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(data.email)) {
-      return NextResponse.json({
-        error: 'Please enter a valid email address'
-      }, { status: 400 });
     }
 
     // Check if client with this email already exists (indexed single-row lookup)

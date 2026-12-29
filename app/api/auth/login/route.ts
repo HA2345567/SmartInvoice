@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AuthService } from '@/lib/auth';
+import { AuthService, AuthBackendUnavailableError } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isAltchaEnforced, verifyAltchaPayload } from '@/lib/altcha';
 import {z} from 'zod';
 
 export async function POST(request: NextRequest) {
@@ -15,9 +16,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const parsed=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),password:z.string().min(1).max(1000)}).safeParse(body);
+    const parsed=z.object({email:z.string().trim().email().max(320).transform(v=>v.toLowerCase()),password:z.string().min(1).max(1000),altcha:z.string().min(1).max(4000).optional()}).safeParse(body);
     if(!parsed.success)return NextResponse.json({error:'Invalid email or password'},{status:400});
-    const {email,password}=parsed.data;
+    const {email,password,altcha}=parsed.data;
+    if(altcha){const check=verifyAltchaPayload(altcha);if(!check.ok)return NextResponse.json({error:check.error||'Security verification failed'},{status:400});}
+    else if(isAltchaEnforced()){return NextResponse.json({error:'Security verification is required. Please try again.'},{status:400});}
 
     if (!email || !password) {
       return NextResponse.json(
@@ -59,6 +62,9 @@ export async function POST(request: NextRequest) {
     });
     return response;
   } catch (error) {
+    if (error instanceof AuthBackendUnavailableError) {
+      return NextResponse.json({error: error.message}, {status: 503, headers: {'Retry-After': '5'}});
+    }
     if(error instanceof SyntaxError)return NextResponse.json({error:'Invalid JSON'},{status:400});
     console.error('Login error:', error);
     return NextResponse.json(

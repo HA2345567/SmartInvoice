@@ -1,8 +1,11 @@
 'use client';
 
 import './workspace.css';
+import './reference-system.css';
+import './sidebar-account.css';
+import './workspace-header.css';
 
-import { useEffect, useMemo, useCallback, useState } from 'react';
+import { useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import {
   FileText,
@@ -11,13 +14,13 @@ import {
   Users,
   Settings,
   LogOut,
+  LogIn,
   Menu,
   X,
   BarChart3,
   Download,
   FileDown,
   Bell,
-  Zap,
   Receipt,
   Calculator,
   Loader2,
@@ -30,51 +33,40 @@ import {
   Crown,
   Globe2,
   Package,
-  CircleHelp,
   Quote,
+  ReceiptText,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useWorkspacePlan } from '@/hooks/useWorkspacePlan';
+import { UserAvatar } from '@/components/UserAvatar';
 import { LogoMarkOnly } from '@/components/Logo';
 import { MacIcon } from '@/components/ui/mac-icon';
-import {WorkspaceSelector} from './components/WorkspaceSelector';
-import { DashboardOverviewSkeleton } from '@/components/ui/dashboard-skeletons';
+import {WorkspaceHeaderActions} from './components/WorkspaceHeaderActions';
+import { WorkspaceShellSkeleton } from '@/components/ui/dashboard-skeletons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 
 const FeedbackWidget = dynamic(
   () => import('@/components/FeedbackWidget').then((m) => m.FeedbackWidget),
   { ssr: false }
 );
-const CommandDialog = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandDialog),
-  { ssr: false }
-);
-const CommandEmpty = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandEmpty),
-  { ssr: false }
-);
-const CommandGroup = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandGroup),
-  { ssr: false }
-);
-const CommandInput = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandInput),
-  { ssr: false }
-);
-const CommandItem = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandItem),
-  { ssr: false }
-);
-const CommandList = dynamic(
-  () => import('@/components/ui/command').then((m) => m.CommandList),
-  { ssr: false }
-);
 
 type NavItem = { name: string; href: string; icon: LucideIcon; badge?: string };
+const quickActions:NavItem[]=[
+  {name:'Invoice',href:'/dashboard/create',icon:FileText},
+  {name:'Quote',href:'/dashboard/create?document=quote',icon:Quote},
+  {name:'Receipt',href:'/dashboard/create?document=receipt',icon:ReceiptText},
+  {name:'Proposal',href:'/dashboard/create?document=proposal',icon:FileText},
+  {name:'Project',href:'/dashboard/projects#new',icon:FolderKanban},
+  {name:'Customer',href:'/dashboard/clients#new',icon:Users},
+  {name:'Product',href:'/dashboard/products#new',icon:Package},
+  {name:'Expense',href:'/dashboard/expenses#new',icon:Receipt},
+];
 
 export default function DashboardLayout({
   children,
@@ -83,7 +75,7 @@ export default function DashboardLayout({
 }) {
   const { user, signOut, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [workspaceSidebarExpanded, setWorkspaceSidebarExpanded] = useState(true);
+  const [workspaceSidebarExpanded, setWorkspaceSidebarExpanded] = useState(false);
   const [editorSidebarExpanded, setEditorSidebarExpanded] = useState(false);
   const [sidebarReady, setSidebarReady] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -91,28 +83,68 @@ export default function DashboardLayout({
   const [isExporting, setIsExporting] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const plan = useWorkspacePlan(user?.id);
+  const freeRoute = pathname==='/dashboard/create'||pathname.startsWith('/dashboard/create/')||
+    pathname==='/dashboard/invoices'||pathname.startsWith('/dashboard/invoices/')||pathname==='/dashboard/upgrade'||pathname==='/dashboard/crm'||pathname.startsWith('/dashboard/settings');
+  const needsUpgrade = plan.status==='expired'&&!freeRoute;
+  useEffect(()=>{
+    if(needsUpgrade)router.replace('/dashboard/upgrade?from='+encodeURIComponent(pathname));
+  },[needsUpgrade,pathname,router]);
   const isInvoiceEditor = pathname === '/dashboard/create';
   const sidebarExpanded = isInvoiceEditor ? editorSidebarExpanded : workspaceSidebarExpanded;
   const setSidebarExpanded = isInvoiceEditor ? setEditorSidebarExpanded : setWorkspaceSidebarExpanded;
   const { toast } = useToast();
-  const allowDashboardPreview = pathname === '/dashboard';
+  const isGuestInvoiceRoute = pathname === '/dashboard/create' || pathname.startsWith('/dashboard/create/');
+  const sidebarRef = useRef<HTMLElement>(null);
+  const quickRef=useRef<HTMLDivElement>(null);
+  const quickButton=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(!quickCreateOpen)return;
+    const pointer=(event:PointerEvent)=>{if(!quickRef.current?.contains(event.target as Node))setQuickCreateOpen(false);};
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.stopPropagation();setQuickCreateOpen(false);quickButton.current?.focus();}};
+    document.addEventListener('pointerdown',pointer);document.addEventListener('keydown',key,true);
+    return()=>{document.removeEventListener('pointerdown',pointer);document.removeEventListener('keydown',key,true);};
+  },[quickCreateOpen]);
+  useEffect(()=>{setQuickCreateOpen(false);},[pathname,sidebarOpen]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem('smartinvoice-sidebar-expanded-v4');
+    if (!sidebarOpen || window.matchMedia('(min-width: 1024px)').matches) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    const focusable = () => Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]') || []).filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
+    document.body.style.overflow = 'hidden';
+    focusable()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setSidebarOpen(false); }
+      if (event.key !== 'Tab') return;
+      const items = focusable(), first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem('smartinvoice-sidebar-expanded-v5');
     if (saved !== null) setWorkspaceSidebarExpanded(saved === 'true');
     setSidebarReady(true);
   }, []);
 
   useEffect(() => {
-    if (sidebarReady) window.localStorage.setItem('smartinvoice-sidebar-expanded-v4', String(workspaceSidebarExpanded));
+    if (sidebarReady) window.localStorage.setItem('smartinvoice-sidebar-expanded-v5', String(workspaceSidebarExpanded));
   }, [workspaceSidebarExpanded, sidebarReady]);
 
-  // Show Coming Soon for non-create dashboard routes when unauthenticated (Guest invoice creation allowed)
+  // Match middleware protection after a session expires during client navigation.
   useEffect(() => {
-    if (!loading && !user && !pathname.startsWith('/dashboard/create') && !allowDashboardPreview) {
-      router.replace('/coming-soon');
+    if (!loading && !user && !isGuestInvoiceRoute) {
+      router.replace(`/auth/login?redirect=${encodeURIComponent(pathname + window.location.search)}`);
     }
-  }, [user, loading, pathname, router, allowDashboardPreview]);
+  }, [user, loading, pathname, router, isGuestInvoiceRoute]);
 
   // Cmd+K / Ctrl+K shortcut for Command Palette
   useEffect(() => {
@@ -133,14 +165,12 @@ export default function DashboardLayout({
       { name: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
       { name: 'Tasks', href: '/dashboard/tasks', icon: ListTodo },
       { name: 'Time', href: '/dashboard/time', icon: Timer },
-      { name: 'Pages', href: '/dashboard/pages', icon: Globe2 },
     ],
     []
   );
 
   const documentNav = useMemo(
     () => [
-      { name: 'Create Invoice', href: '/dashboard/create', icon: Plus },
       { name: 'Invoices', href: '/dashboard/invoices', icon: FileText },
       { name: 'Expenses', href: '/dashboard/expenses', icon: Receipt },
       { name: 'Quotes', href: '/dashboard/quotes', icon: Quote },
@@ -155,15 +185,13 @@ export default function DashboardLayout({
       { name: 'Tax Center', href: '/dashboard/tax', icon: Calculator },
       { name: 'Reminders', href: '/dashboard/reminders', icon: Bell },
       { name: 'Reports', href: '/dashboard/reports', icon: BarChart3 },
-      { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
-      { name: 'AI Agent', href: '/dashboard/agent', icon: Zap },
+      { name: 'Upgrade', href: '/dashboard/upgrade', icon: Crown },
       { name: 'Settings', href: '/dashboard/settings', icon: Settings },
-      { name: 'Help', href: '/dashboard/help', icon: CircleHelp },
     ],
     []
   );
 
-  const allNav = useMemo(() => [...workspaceNav, ...documentNav, ...systemNav], [workspaceNav, documentNav, systemNav]);
+  const allNav = useMemo(() => [...workspaceNav, ...documentNav, ...systemNav,{name:'Create Invoice',href:'/dashboard/create',icon:Plus}], [workspaceNav, documentNav, systemNav]);
 
   const handleExportInvoices = useCallback(async () => {
     setIsExporting(true);
@@ -224,22 +252,17 @@ export default function DashboardLayout({
   );
 
   const handleLogout = useCallback(async () => {
-    await signOut();
-  }, [signOut]);
+    try { await signOut(); if(user?.id)sessionStorage.removeItem('smartinvoice-welcome-'+user.id); }
+    catch { toast({ title: 'Unable to log out', description: 'Your session is still active. Please retry.', variant: 'destructive' }); }
+  }, [signOut, toast, user?.id]);
 
-  if (loading && !pathname.startsWith('/dashboard/create') && !allowDashboardPreview) {
-    return (
-      <div className="min-h-screen bg-[#08090a] p-6">
-        <div className="max-w-7xl mx-auto">
-          <DashboardOverviewSkeleton />
-        </div>
-      </div>
-    );
+  if (loading && !isGuestInvoiceRoute) {
+    return <WorkspaceShellSkeleton pathname={pathname} />;
   }
 
-  if (!user && !pathname.startsWith('/dashboard/create') && !allowDashboardPreview) {
+  if (!user && !isGuestInvoiceRoute) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#08090a]">
+      <div className="min-h-screen flex items-center justify-center bg-[#212121]">
         <div className="text-center">
           <Loader2 className="w-6 h-6 animate-spin mx-auto mb-3 text-zinc-400" />
           <p className="text-xs text-zinc-500">Redirecting to sign in...</p>
@@ -266,7 +289,7 @@ export default function DashboardLayout({
                   : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/70'
               }`}
             >
-              <Link href={item.href} title={item.name} aria-label={item.name} onClick={() => setSidebarOpen(false)}>
+              <Link href={item.href} title={item.name} aria-label={item.name} aria-current={isActive ? 'page' : undefined} onClick={() => setSidebarOpen(false)}>
               <MacIcon icon={Icon} tint={isActive ? 'green' : 'slate'} size="sm" className="shrink-0" />
               <span className={`truncate flex-1 ${sidebarExpanded ? 'lg:block' : 'lg:hidden'}`}>{item.name}</span>
               {item.badge && (
@@ -284,7 +307,7 @@ export default function DashboardLayout({
   );
 
   return (
-    <div className="dashboard-dark min-h-screen flex bg-[#08090a] text-zinc-100">
+    <div data-sidebar-expanded={sidebarExpanded} className="dashboard-dark min-h-screen flex bg-[#212121] text-zinc-100">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -295,8 +318,10 @@ export default function DashboardLayout({
 
       {/* Obsidian Sidebar */}
       <aside
-        className={`fixed lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-64 ${sidebarExpanded ? 'lg:w-[224px]' : 'lg:w-[72px]'} bg-[#0C0C0E] border-r border-zinc-800/80 transform transition-[width,transform] duration-200 lg:transform-none flex flex-col ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        ref={sidebarRef}
+        aria-label="Workspace navigation"
+        className={`fixed lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-64 ${sidebarExpanded ? 'lg:w-[224px]' : 'lg:w-[72px]'} bg-[#262626] border-r border-zinc-800/80 transform transition-[width,transform] duration-200 lg:transform-none flex flex-col ${
+          sidebarOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible lg:translate-x-0'
         }`}
       >
         {/* Brand Header */}
@@ -306,7 +331,7 @@ export default function DashboardLayout({
             <span className={`text-sm font-semibold tracking-tight text-white ${sidebarExpanded ? 'lg:inline' : 'lg:hidden'}`}>SmartInvoice</span>
           </Link>
           <button
-            aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-label={sidebarOpen ? 'Close navigation' : sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
             title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
               className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-zinc-900 transition-colors"
             onClick={() => {
@@ -319,16 +344,14 @@ export default function DashboardLayout({
         </div>
 
         {/* Quick create */}
-        <div className="relative px-3 pb-2">
-          <button type="button" aria-expanded={quickCreateOpen} aria-label="New" title="New" onClick={() => setQuickCreateOpen((open) => !open)} className="flex h-8 w-full items-center justify-center gap-2 rounded-full border border-white/[0.035] bg-[#202124] px-2.5 text-[13px] font-medium text-zinc-200 transition hover:bg-[#2a2b2e] hover:text-white focus-visible:outline-zinc-400">
+        <div ref={quickRef} className="sidebar-quick-create relative px-3 pb-2">
+          <button ref={quickButton} type="button" aria-expanded={quickCreateOpen} aria-controls="sidebar-create-options" aria-label="New" title="New" onClick={() => setQuickCreateOpen((open) => !open)} className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-white/[0.08] bg-[#242526] px-2.5 text-[13px] font-medium text-zinc-200 transition hover:bg-[#2a2b2e] hover:text-white focus-visible:outline-zinc-400">
             <Plus className="h-4 w-4 shrink-0 text-zinc-200" />
             <span className={sidebarExpanded ? 'lg:inline' : 'lg:hidden'}>New</span>
           </button>
-          {quickCreateOpen && <div className={`absolute top-10 z-[60] w-52 rounded-xl border border-zinc-700/80 bg-[#171719] p-1.5 shadow-2xl ${sidebarExpanded ? 'left-3 lg:left-[calc(100%-12px)]' : 'left-12 lg:left-[calc(100%+4px)]'}`}>
-            {[["Invoice", "/dashboard/create", FileText], ["Proposal", "/dashboard/proposals", FileText], ["Project", "/dashboard/projects", FolderKanban], ["Task", "/dashboard/tasks", ListTodo]].map(([label, href, Icon]) => {
-              const ItemIcon = Icon as LucideIcon;
-              return <Link key={label as string} href={href as string} onClick={() => { setQuickCreateOpen(false); setSidebarOpen(false); }} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-zinc-300 transition hover:bg-zinc-800 hover:text-white"><MacIcon icon={ItemIcon} tint="slate" size="sm" />{label as string}</Link>;
-            })}
+          {quickCreateOpen && <div id="sidebar-create-options" aria-label="Create new" className={`sidebar-create-options absolute top-12 z-[60] w-52 rounded-xl border border-zinc-700/80 bg-[#171719] p-1.5 shadow-2xl ${sidebarExpanded ? 'left-3 lg:left-[calc(100%-12px)]' : 'left-3 lg:left-[calc(100%+4px)]'}`}>
+            <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Create new</p>
+            <div className="sidebar-create-grid">{quickActions.map(({name,href,icon:Icon})=><Link key={name} href={href} onClick={event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;if(window.location.pathname==='/dashboard/create'&&href.startsWith('/dashboard/create')){event.preventDefault();window.dispatchEvent(new CustomEvent('invoice-document-select',{detail:new URL(href,window.location.origin).searchParams.get('document')||'invoice'}));}else if(href.includes('#')&&window.location.pathname===href.split('#')[0]){event.preventDefault();window.location.hash=href.split('#')[1];}setQuickCreateOpen(false);setSidebarOpen(false);}}><Icon size={20} strokeWidth={1.6} aria-hidden="true"/><span>{name}</span></Link>)}</div>
           </div>}
         </div>
 
@@ -364,41 +387,39 @@ export default function DashboardLayout({
         {/* User Profile Footer */}
         <div className="p-3 border-t border-zinc-800/80 flex-shrink-0 lg:p-1.5">
           {user ? (
-            <div className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-zinc-900/60 border border-zinc-800/80 ${sidebarExpanded ? 'lg:justify-start' : 'lg:justify-center lg:border-transparent lg:bg-transparent lg:px-0'}`}>
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-semibold text-white shrink-0">
-                  {(user.name || 'U').charAt(0).toUpperCase()}
-                </div>
-                <div className={`min-w-0 ${sidebarExpanded ? 'lg:block' : 'lg:hidden'}`}>
-                  <p className="text-xs font-medium text-zinc-100 truncate">{user.name || 'User'}</p>
-                  <p className="text-[10px] text-zinc-500 truncate">{user.email || ''}</p>
-                </div>
-              </div>
+            <div className={`sidebar-account-card ${sidebarExpanded ? '' : 'sidebar-account-compact'}`}>
+              <Link href="/dashboard/settings#account" className="sidebar-account-profile" title="Account settings" onClick={()=>setSidebarOpen(false)}>
+                <UserAvatar name={user.name} src={user.avatar} className="sidebar-account-photo"/>
+                <span className="sidebar-account-details">
+                  <span className="sidebar-account-name">{user.name || 'User'}</span>
+                  <span className="sidebar-account-email">{user.email || ''}</span>
+                </span>
+              </Link>
               <button
                 onClick={handleLogout}
                 title="Log out"
-                className={`p-1.5 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors ${sidebarExpanded ? 'lg:inline-flex' : 'lg:hidden'}`}
+                aria-label="Log out"
+                className="sidebar-account-logout"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (
-            <div className={`space-y-2 p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/80 ${sidebarExpanded ? '' : 'lg:bg-transparent lg:border-transparent lg:px-0'}`}>
-              <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span className={`text-[11px] font-medium text-zinc-200 ${sidebarExpanded ? '' : 'lg:hidden'}`}>Guest Mode</span>
+            <div className={`sidebar-guest-card ${sidebarExpanded ? '' : 'sidebar-guest-compact'}`}>
+              <div className="sidebar-guest-copy">
+                <span className="sidebar-guest-mark" aria-hidden="true"><Users size={15}/></span>
+                <div><span className="sidebar-guest-title">Guest workspace</span><p>Sign in to save your work.</p></div>
               </div>
-              <p className={`text-[11px] text-zinc-500 ${sidebarExpanded ? '' : 'lg:hidden'}`}>Download PDFs free. Sign in to save.</p>
-              <div className={`grid grid-cols-2 gap-1.5 ${sidebarExpanded ? '' : 'lg:hidden'}`}>
+              <div className="sidebar-guest-actions">
                 <Link
                   href="/auth/login"
-                  className="px-2.5 py-1.5 rounded-md text-center text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition-colors"
+                  className="sidebar-sign-in"
                 >
-                  Sign In
+                  <LogIn size={16} aria-hidden="true"/><span>Sign In</span>
                 </Link>
                 <Link
                   href="/auth/signup"
-                  className="px-2.5 py-1.5 rounded-md text-center text-xs font-medium bg-white text-zinc-950 hover:bg-zinc-200 transition-colors"
+                  className="sidebar-sign-up"
                 >
                   Sign Up
                 </Link>
@@ -411,9 +432,11 @@ export default function DashboardLayout({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-screen min-w-0">
         {/* Top Bar */}
-        <header className={`sticky top-0 z-30 h-14 flex items-center justify-between bg-[#08090a]/90 pr-4 backdrop-blur-md border-b border-zinc-800/80 sm:pr-6 ${sidebarExpanded ? 'pl-4 sm:pl-6 lg:pl-[248px]' : 'pl-4 sm:pl-6 lg:pl-[96px]'}`}>
+        <header className={`workspace-topbar sticky top-0 z-30 h-14 flex items-center justify-between gap-2 bg-[#212121]/90 pr-4 backdrop-blur-md border-b border-zinc-800/80 sm:pr-6 ${sidebarExpanded ? 'pl-4 sm:pl-6 lg:pl-[248px]' : 'pl-4 sm:pl-6 lg:pl-[96px]'}`}>
           <div id={isInvoiceEditor ? 'invoice-toolbar-host' : undefined} className="flex min-w-0 flex-1 items-center gap-3">
             <button
+              aria-label="Open navigation"
+              aria-expanded={sidebarOpen}
               className="lg:hidden p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900"
               onClick={() => setSidebarOpen(true)}
             >
@@ -430,30 +453,12 @@ export default function DashboardLayout({
             )}
           </div>
 
-          {user && (
-            <div className="flex items-center gap-2">
-              <WorkspaceSelector/>
-              <Link href="/dashboard/settings#billing" className="runey-primary hidden h-9 gap-1.5 px-3 text-xs sm:inline-flex"><Crown className="h-3.5 w-3.5"/>Upgrade</Link>
-              <Button variant="outline" size="sm" asChild className="hidden h-9 gap-2 rounded-full border-white/[0.07] bg-[#141414] px-3 text-[11px] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white sm:inline-flex">
-                <Link href="/dashboard/time" aria-label="Time tracker" title="Time tracker"><MacIcon icon={Timer} tint="slate" size="sm" /><span className={isInvoiceEditor ? 'sr-only' : ''}>Time tracker</span></Link>
-              </Button>
-              <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search pages" title="Search pages (⌘K)" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.07] bg-[#141414] text-zinc-400 transition hover:bg-[#1b1b1b] hover:text-white">
-                <Search className="h-4 w-4" />
-              </button>
-              <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-full border-white/[0.07] bg-[#141414] text-zinc-300 hover:bg-[#1b1b1b] hover:text-white">
-                <Link href="/dashboard/reminders">
-                  <MacIcon icon={Bell} tint="slate" size="sm" />
-                  <span className="sr-only">Reminders</span>
-                </Link>
-              </Button>
-              <div aria-label={user.name || 'User account'} title={user.name || 'User account'} className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#335b24] bg-[#78ba39] text-[13px] font-medium text-[#14220d]">{(user.name || 'U').charAt(0).toUpperCase()}</div>
-            </div>
-          )}
+          {user && <WorkspaceHeaderActions user={user} plan={plan} onSearch={()=>setCommandOpen(true)} onLogout={()=>void handleLogout()}/>}
         </header>
 
         {/* Page Content */}
         <main className={`workspace-shell-main min-w-0 flex-1 pb-12 pt-2 pr-6 pl-6 ${sidebarExpanded ? 'lg:pl-[248px]' : 'lg:pl-[96px]'}`}>
-          <div className="mx-auto w-full max-w-[1351px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1351px]">{needsUpgrade?<p role="status" className="p-6 text-sm text-zinc-400">Opening workspace plans…</p>:children}</div>
         </main>
       </div>
 

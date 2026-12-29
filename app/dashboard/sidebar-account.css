@@ -1,0 +1,20 @@
+.user-avatar{position:relative;display:inline-grid;place-items:center;flex:none;overflow:hidden;border-radius:50%;background:#303538;color:#e7ece9;font-weight:650}
+.user-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sidebar-account-card{display:flex;align-items:center;gap:5px;padding:7px;border:1px solid #35383a;border-radius:15px;background:#202223}
+.sidebar-account-profile{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border-radius:9px;padding:3px}
+.sidebar-account-profile:hover .sidebar-account-name{color:#a7e9bd}
+.sidebar-account-photo{width:36px;height:36px;font-size:15px;border:1px solid #454b48}
+.sidebar-account-details{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sidebar-account-name,.sidebar-account-email{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-account-name{font-size:13px;font-weight:600;color:#f3f4f2;line-height:18px}
+.sidebar-account-email{font-size:11px;color:#a1a5a3;line-height:15px}
+.sidebar-account-logout{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;color:#a1a5a3}
+.sidebar-account-logout:hover{background:#303332;color:#fff}
+.sidebar-account-profile:focus-visible,.sidebar-account-logout:focus-visible,.workspace-account-avatar:focus-visible{outline:2px solid #79d99b;outline-offset:2px}
+.workspace-account-avatar,.topbar-account-photo{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;flex:none}
+.topbar-account-photo{background:#78ba39;color:#14220d;font-size:14px}
+@media(min-width:1024px){
+ .sidebar-account-compact{justify-content:center;padding:4px;border-color:transparent;background:transparent}
+ .sidebar-account-compact .sidebar-account-profile{flex:none;padding:0}
+ .sidebar-account-compact .sidebar-account-details,.sidebar-account-compact .sidebar-account-logout{display:none}
+}

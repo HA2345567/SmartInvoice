@@ -1,0 +1,47 @@
+{
+  "floral": {
+    "pdf": "/landing/invoice-samples/floral.pdf",
+    "image": "/landing/invoice-samples/floral.webp",
+    "pages": 1,
+    "subtotal": 500,
+    "tax": 50,
+    "total": 550,
+    "currency": "USD"
+  },
+  "midnight": {
+    "pdf": "/landing/invoice-samples/midnight.pdf",
+    "image": "/landing/invoice-samples/midnight.webp",
+    "pages": 1,
+    "subtotal": 500,
+    "tax": 50,
+    "total": 550,
+    "currency": "USD"
+  },
+  "meadow": {
+    "pdf": "/landing/invoice-samples/meadow.pdf",
+    "image": "/landing/invoice-samples/meadow.webp",
+    "pages": 1,
+    "subtotal": 500,
+    "tax": 50,
+    "total": 550,
+    "currency": "USD"
+  },
+  "classic": {
+    "pdf": "/landing/invoice-samples/classic.pdf",
+    "image": "/landing/invoice-samples/classic.webp",
+    "pages": 1,
+    "subtotal": 500,
+    "tax": 50,
+    "total": 550,
+    "currency": "USD"
+  },
+  "editorial": {
+    "pdf": "/landing/invoice-samples/editorial.pdf",
+    "image": "/landing/invoice-samples/editorial.webp",
+    "pages": 1,
+    "subtotal": 500,
+    "tax": 50,
+    "total": 550,
+    "currency": "USD"
+  }
+}

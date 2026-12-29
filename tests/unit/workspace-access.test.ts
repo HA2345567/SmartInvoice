@@ -50,3 +50,24 @@ it('invalidates a cached route after a successful mutation',async()=>{
  await wrapped(new NextRequest('http://localhost/api/products',{method:'POST'}));
  expect(await (await wrapped(new NextRequest('http://localhost/api/products'))).json()).toEqual({call:3});
 });
+
+it('serves independent cached response bodies without branching a retained stream',async()=>{
+ let calls=0;
+ const user={id:'snapshot-owner',actorId:'snapshot-owner',workspaceId:null,workspaceRole:'owner' as const,email:'test@example.invalid'};
+ const wrapped=createWorkspaceBoundary(async()=>user)(async()=>{
+  calls++;
+  const response=NextResponse.json({value:'cached data'},{headers:{'X-Document-Version':'7'}});
+  response.clone=()=>{throw new Error('Retained streams must not be cloned');};
+  return response;
+ });
+ const responses=await Promise.all(Array.from({length:300},()=>wrapped(new NextRequest('http://localhost/api/quotes-snapshots'))));
+ expect(calls).toBe(1);
+ for(const response of responses){
+  expect(response.status).toBe(200);
+  expect(response.headers.get('X-Document-Version')).toBe('7');
+  expect(await response.json()).toEqual({value:'cached data'});
+ }
+ const repeated=await wrapped(new NextRequest('http://localhost/api/quotes-snapshots'));
+ expect(await repeated.json()).toEqual({value:'cached data'});
+ expect(calls).toBe(1);
+});

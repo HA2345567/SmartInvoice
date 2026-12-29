@@ -2,7 +2,7 @@ import {withWorkspaceAccess} from '@/lib/workspace-access';
 import {getWorkspaceUser} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import {invoiceTotals,sanitizeInvoiceInput,validateInvoiceDates} from '@/lib/invoice-validation';
+import {invoiceItems,invoiceTotals,sanitizeInvoiceInput,validateInvoiceDates} from '@/lib/invoice-validation';
 import { DatabaseService } from '@/lib/database';
 import { AuthService } from '@/lib/auth';
 import { isInvoiceImmutable } from '@/lib/invoice-snapshot';
@@ -43,12 +43,7 @@ const UpdateInvoiceSchema = z.object({
   showSignature: z.boolean().optional(),
   taxRate: z.coerce.number().finite().min(0).max(100).optional(),
   discountRate: z.coerce.number().finite().min(0).max(100).optional(),
-  items: z.array(z.object({
-    id: z.string().max(64).optional(),
-    description: z.string().trim().min(1).max(500),
-    quantity: z.coerce.number().finite().min(0).max(1_000_000),
-    rate: z.coerce.number().finite().min(0).max(1_000_000_000),
-  })).min(1).max(100).optional(),
+  items: invoiceItems.optional(),
 }).passthrough();
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;

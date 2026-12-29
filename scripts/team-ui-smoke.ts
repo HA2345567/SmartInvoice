@@ -20,7 +20,7 @@ async function button(page:Page,text:string){
  }
  const found=await page.evaluate(value=>{const item=Array.from(document.querySelectorAll('button')).find(node=>node.textContent?.trim()===value);if(item){item.click();return true;}return false;},text);assert.equal(found,true);
 }
-async function fill(page:Page,selector:string,value:string){await page.waitForSelector(selector);await page.click(selector,{clickCount:3});await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.type(selector,value);}
+async function fill(page:Page,selector:string,value:string){await page.waitForSelector(selector);await page.click(selector,{count:3});await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.type(selector,value);}
 async function main(){
  const executablePath=process.env.CHROMIUM_EXECUTABLE_PATH||['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
  const browser=await puppeteer.launch({headless:true,...(executablePath?{executablePath}:{})});

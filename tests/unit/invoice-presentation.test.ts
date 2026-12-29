@@ -17,4 +17,14 @@ describe('Invoice presentation persistence',()=>{
  it('reads only validated presentation fields from legacy metadata',()=>{
   expect(storedInvoicePresentation({documentTemplate:'floral',companyName:'A',companyLogo:'javascript:bad',providerPaymentLinkId:'secret'})).toEqual({documentTemplate:'floral',companyName:'A'});
  });
+ it('preserves customization controls across save and reload',()=>{
+  const appearance={documentFont:'Plus Jakarta Sans',headerCover:'meadow',logoSize:42,pageBackground:'url(/landing/backgrounds/hero-floral.webp)'};
+  const metadata=extractInvoiceMetadata(appearance);
+  expect(storedInvoicePresentation(metadata)).toEqual(appearance);
+  const data=mapInvoiceToPdfData({metadata},{});
+  expect(data.documentFont).toBe('Plus Jakarta Sans');expect(data.headerCover).toBe('meadow');expect(data.logoSize).toBe(42);
+ });
+ it('rejects remote CSS backgrounds and out-of-range logo controls',()=>{
+  for(const value of [{pageBackground:'url(https://example.com/tracking)'},{pageBackground:'url(javascript:alert(1))'},{logoSize:10000},{headerCover:'invalid'}])expect(()=>extractInvoiceMetadata(value)).toThrow();
+ });
 });

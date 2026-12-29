@@ -1,5 +1,6 @@
 import './globals.css';
 import './styles/linear-theme.css';
+import './styles/application-theme.css';
 import '@fontsource/archivo/600.css';
 import '@fontsource/archivo/700.css';
 import '@fontsource/archivo/800.css';
@@ -15,6 +16,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import type { Metadata } from 'next';
 import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider } from '@/contexts/AuthContext';
+import {ProductTracking} from '@/components/ProductTracking';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://smartinvoice.app'),
@@ -54,8 +56,9 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#08090a" />
       </head>
-      <body className="bg-[#08090a] text-white font-sans antialiased">
+      <body className="bg-background text-foreground font-sans antialiased">
         <AuthProvider>
+          <ProductTracking/>
           <div className="relative z-10">
             {children}
             <Toaster />

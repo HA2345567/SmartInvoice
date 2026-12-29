@@ -10,14 +10,11 @@ function isAdminEmail(email?: string | null): boolean {
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  if (configured.length > 0) {
-    return configured.includes(lower);
-  }
-  return lower.endsWith('@smartinvoice.com') || lower.endsWith('@smartinvoice.dev');
+  return configured.includes(lower);
 }
 
 export default async function FeedbackAdminPage() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get('auth-token')?.value || cookieStore.get('token')?.value;
   const decoded = token ? AuthService.verifyToken(token) : null;
   const user = decoded?.userId ? await AuthService.getUserById(decoded.userId) : null;

@@ -1,9 +1,10 @@
 'use client';
+import {SettingsFormSkeleton} from '@/components/ui/dashboard-skeletons';
 import SettingsWorkspace from '../components/SettingsWorkspace';
 import './settings.css';
-import { RuneySettingsSection, settingsNavigation } from '../components/RuneySettingsSections';
+import './settings-layout.css';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Save,
@@ -118,25 +118,22 @@ const PROVIDER_DEFAULTS: Record<string, { model: string; placeholder: string; ba
 };
 
 export default function SettingsPage() {
-  return <SettingsWorkspace account={<AccountSettings />} />;
+  return <SettingsWorkspace account={<AccountSettings section="profile" />} ai={<AccountSettings section="ai" />} />;
 }
 
-function AccountSettings() {
+const SettingsPanelContext=createContext('');
+function TabsContent({value,className,children}:{value:string;className?:string;children:React.ReactNode}){
+  const active=useContext(SettingsPanelContext);
+  return active===value?<section className={className}>{children}</section>:null;
+}
+
+function AccountSettings({section}:{section:'profile'|'ai'}) {
   const { toast } = useToast();
   const { user, session, refreshUser } = useAuth();
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('workspace');
-  useEffect(() => {
-    const selectSection = () => {
-      const section = window.location.hash.slice(1);
-      if (settingsNavigation.some(item => item.id === section)) setActiveTab(section);
-    };
-    selectSection();
-    window.addEventListener('hashchange', selectSection);
-    return () => window.removeEventListener('hashchange', selectSection);
-  }, []);
+  const activeTab=section;
   const [showApiKey, setShowApiKey] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
@@ -340,51 +337,15 @@ function AccountSettings() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[420px]">
-        <div className="text-center space-y-3">
-          <Loader2 className="w-7 h-7 animate-spin mx-auto text-zinc-400" />
-          <p className="text-xs text-zinc-400">Loading settings...</p>
-        </div>
-      </div>
-    );
+    return <SettingsFormSkeleton />;
   }
 
   const activeProviderDefaults = PROVIDER_DEFAULTS[settings.aiProvider] || PROVIDER_DEFAULTS.gemini;
 
   return (
-    <div className="workspace-page max-w-none mx-auto space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">Settings</h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Manage your profile, business tax details, invoice defaults, and BYOK AI keys
-          </p>
-        </div>
-        <Button
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-white text-zinc-950 hover:bg-zinc-200 rounded-lg text-xs font-medium h-10 px-5 shrink-0"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="w-3.5 h-3.5 mr-2" />
-              Save Changes
-            </>
-          )}
-        </Button>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="runey-settings-layout">
-        <TabsList className="runey-settings-nav">{settingsNavigation.map(item => { const Icon=item.icon; return <TabsTrigger key={item.id} value={item.id} className="runey-settings-link"><Icon className="h-4 w-4"/>{item.label}</TabsTrigger>; })}</TabsList><div className="runey-settings-body">{settingsNavigation.filter(item => !['profile','business','invoices','notifications','ai'].includes(item.id)).map(item => <TabsContent key={item.id} value={item.id} className="mt-0"><RuneySettingsSection section={item.id}/></TabsContent>)}
-
+    <SettingsPanelContext.Provider value={activeTab}>
+      <div className="settings-account-panel space-y-4">
+        <div className="flex justify-end"><Button onClick={handleSave} disabled={saving} className="runey-primary">{saving?'Saving…':'Save changes'}</Button></div>
         {/* Profile Tab */}
         <TabsContent value="profile" className="space-y-6 mt-0">
           <Card className="bg-dashboard-surface border-zinc-800/80 rounded-xl shadow-none">
@@ -858,8 +819,7 @@ function AccountSettings() {
             </CardContent>
           </Card>
         </TabsContent>
-        </div>
-      </Tabs>
-    </div>
+      </div>
+    </SettingsPanelContext.Provider>
   );
 }

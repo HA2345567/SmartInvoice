@@ -83,7 +83,7 @@ Create these in your deployment platform:
 
 ```env
 # Security
-JWT_SECRET=sBwWfZgiFOW2gg1kYAEOFKavAQ2jyQ4oCwuhyMFgeG8=
+JWT_SECRET=<set-in-deployment-environment>
 
 # Database (Update with your production database)
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.rhpxiljpvyzdnjczkuci.supabase.co:5432/postgres
@@ -93,7 +93,7 @@ EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_SECURE=false
 EMAIL_USER=curiousharsh03@gmail.com
-EMAIL_PASS=suzw vaji wgbb mnwl
+EMAIL_PASS=<set-in-deployment-environment>
 EMAIL_FROM=curiousharsh03@gmail.com
 
 # App Configuration

@@ -34,9 +34,9 @@
   .dark {
     --background: 0 0% 3.9%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
+    --card: 240 4% 9%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
+    --popover: 240 4% 10%;
     --popover-foreground: 0 0% 98%;
     --primary: 141.15 72.9% 41.96%;
     --primary-foreground: 140 54% 5%;
@@ -49,7 +49,7 @@
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
+    --input: 240 6% 24%;
     --ring: 0 0% 83.1%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
@@ -104,7 +104,7 @@ body {
     min-width: 44px;
   }
 
-  input,
+  input:not([type='checkbox']):not([type='radio']):not([type='color']),
   select,
   textarea {
     min-height: 44px;
@@ -800,7 +800,7 @@ body {
 
 .dashboard-dark table thead th {
   color: #8a8a8a;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.045em;
 }

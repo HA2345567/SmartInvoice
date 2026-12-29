@@ -6,6 +6,7 @@ declare module 'bun:test' {
     toBeGreaterThan(expected: number): void;
     toBeNull(): void;
     toHaveLength(expected: number): void;
+    toHaveProperty(key: string, value?: unknown): void;
     toBeUndefined(): void;
     toBeTruthy(): void;
     toThrow(expected?: unknown): void;

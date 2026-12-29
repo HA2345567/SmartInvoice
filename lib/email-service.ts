@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 export interface EmailConfig {
   host: string;
@@ -13,7 +14,9 @@ export interface EmailConfig {
 export interface EmailData {
   to: string;
   subject: string;
-  html: string;
+  html?: string;
+  text?: string;
+  replyTo?: string;
   attachments?: Array<{
     filename: string;
     content: Buffer;
@@ -21,10 +24,33 @@ export interface EmailData {
   }>;
 }
 
+export type EmailProvider = 'resend' | 'smtp' | 'none';
+
 export class EmailService {
-  private transporter: nodemailer.Transporter;
+  private transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+  private resend: Resend | null = null;
+  private readonly useResend: boolean;
+
+  static getProvider(): EmailProvider {
+    if (process.env.RESEND_API_KEY?.trim()) return 'resend';
+    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) return 'smtp';
+    return 'none';
+  }
+
+  static isConfigured(): boolean {
+    return EmailService.getProvider() !== 'none';
+  }
 
   constructor(config?: EmailConfig) {
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+
+    if (!config && resendKey) {
+      this.useResend = true;
+      this.resend = new Resend(resendKey);
+      return;
+    }
+
+    this.useResend = false;
     const host = process.env.EMAIL_HOST || 'smtp.gmail.com';
     const port = parseInt(process.env.EMAIL_PORT || '587', 10);
     const secure = process.env.EMAIL_SECURE !== undefined 
@@ -55,6 +81,24 @@ export class EmailService {
     });
   }
 
+  private getFromAddress(): string {
+    const rawFrom = this.useResend
+      ? (process.env.RESEND_FROM?.trim() || process.env.EMAIL_FROM?.trim())
+      : process.env.EMAIL_FROM?.trim();
+
+    if (rawFrom) {
+      return rawFrom.includes('<') ? rawFrom : `SmartInvoice <${rawFrom}>`;
+    }
+
+    if (this.useResend) {
+      return 'SmartInvoice <onboarding@resend.dev>';
+    }
+
+    return process.env.EMAIL_USER
+      ? `SmartInvoice <${process.env.EMAIL_USER}>`
+      : 'noreply@smartinvoice.com';
+  }
+
   private static escapeHtml(val: unknown): string {
     return String(val ?? '')
       .replace(/&/g, '&amp;')
@@ -73,16 +117,53 @@ export class EmailService {
   }
 
   async sendEmail(emailData: EmailData): Promise<boolean> {
-    try {
-      const fromAddress = process.env.EMAIL_FROM 
-        ? (process.env.EMAIL_FROM.includes('<') ? process.env.EMAIL_FROM : `SmartInvoice <${process.env.EMAIL_FROM}>`)
-        : (process.env.EMAIL_USER ? `SmartInvoice <${process.env.EMAIL_USER}>` : 'noreply@smartinvoice.com');
+    const fromAddress = this.getFromAddress();
 
+    if (this.useResend && this.resend) {
+      try {
+        const { data, error } = await this.resend.emails.send({
+          from: fromAddress,
+          to: [emailData.to],
+          subject: emailData.subject,
+          replyTo:emailData.replyTo,
+          ...(emailData.text !== undefined ? {text:emailData.text} : {html:emailData.html!}),
+          attachments: emailData.attachments?.map((attachment) => ({
+            filename: attachment.filename,
+            content: attachment.content,
+            contentType: attachment.contentType,
+          })),
+        });
+
+        if (error) {
+          console.error('[EmailService] Resend email sending failed:', {
+            name: error.name || 'RESEND_ERROR',
+            message: error.message,
+          });
+          return false;
+        }
+
+        return Boolean(data?.id);
+      } catch (error) {
+        console.error('[EmailService] Resend email sending failed:', {
+          code: (error as { name?: string; code?: string })?.code || 'RESEND_ERROR',
+        });
+        return false;
+      }
+    }
+
+    if (!this.transporter) {
+      console.error('[EmailService] No email transport configured');
+      return false;
+    }
+
+    try {
       const receipt = await this.transporter.sendMail({
         from: fromAddress,
         to: emailData.to,
         subject: emailData.subject,
+        replyTo:emailData.replyTo,
         html: emailData.html,
+        text: emailData.text,
         attachments: emailData.attachments,
       });
       // A resolved SMTP operation can still reject/defer every recipient.
@@ -98,6 +179,14 @@ export class EmailService {
   }
 
   async testConnection(): Promise<boolean> {
+    if (this.useResend) {
+      return Boolean(this.resend);
+    }
+
+    if (!this.transporter) {
+      return false;
+    }
+
     try {
       await this.transporter.verify();
       return true;
@@ -108,6 +197,16 @@ export class EmailService {
   }
 
   async verifyConnection(): Promise<{ success: boolean; error?: string }> {
+    if (this.useResend) {
+      return this.resend
+        ? { success: true }
+        : { success: false, error: 'Resend API key is not configured' };
+    }
+
+    if (!this.transporter) {
+      return { success: false, error: 'No email transport configured' };
+    }
+
     try {
       await this.transporter.verify();
       return { success: true };

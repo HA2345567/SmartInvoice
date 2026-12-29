@@ -5,14 +5,22 @@ export const dynamic = 'force-dynamic';
 
 let inflightCheck: Promise<number> | null = null;
 
+const DB_PING_TIMEOUT_MS = 5_000;
+
 async function measureDbPing(): Promise<number> {
   if (!inflightCheck) {
     const start = Date.now();
-    inflightCheck = prisma.$queryRaw`SELECT 1`
-      .then(() => Date.now() - start)
-      .finally(() => {
-        inflightCheck = null;
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Database ping timed out')), DB_PING_TIMEOUT_MS);
+    });
+    inflightCheck = Promise.race([
+      prisma.$queryRaw`SELECT 1`.then(() => Date.now() - start),
+      timeout,
+    ]).finally(() => {
+      if (timer) clearTimeout(timer);
+      inflightCheck = null;
+    });
   }
   return inflightCheck;
 }
