@@ -55,9 +55,10 @@ export default function Dashboard() {
     const token = session?.access_token || (typeof window !== 'undefined' ? localStorage.getItem('auth-token') || localStorage.getItem('token') || '' : '');
     const headers: Record<string, string> = { 'Cache-Control': 'no-cache' };
     if (token) headers.Authorization = `Bearer ${token}`;
+    const DASHBOARD_FETCH_TIMEOUT_MS = 60000;
     const load = async <T,>(url: string): Promise<T | null> => {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 7000);
+      const timeout = window.setTimeout(() => controller.abort(), DASHBOARD_FETCH_TIMEOUT_MS);
       try {
         const response = await fetch(url, { headers, credentials: 'include', signal: controller.signal });
         if (!response.ok) return null;
@@ -73,7 +74,7 @@ export default function Dashboard() {
       const records: Quote[] = [];
       let cursor = '';
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 7000);
+      const timeout = window.setTimeout(() => controller.abort(), DASHBOARD_FETCH_TIMEOUT_MS);
       try {
         do {
           const response = await fetch(`/api/quotes${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, { headers, credentials: 'include', signal: controller.signal });
@@ -143,7 +144,7 @@ export default function Dashboard() {
 
   const documents:ActivityDocument[]=[
     ...invoices.map(i=>({id:i.id,kind:'Invoice',title:i.clientName,status:i.status,amount:Number(i.amount),currency:i.clientCurrency||'USD',date:i.createdAt||i.date,href:'/dashboard/create?edit='+encodeURIComponent(i.id)})),
-    ...(quotes||[]).map(q=>({id:q.id,kind:'Quote',title:q.client||q.number||'Quote',status:q.status||'draft',amount:Number(q.total||0),currency:q.currency||'USD',date:q.createdAt||q.date,href:'/dashboard/quotes'})),
+    ...(quotes||[]).map(q=>({id:q.id,kind:'Quote',title:q.client||q.number||'Quote',status:q.status||'draft',amount:Number(q.total||0),currency:q.currency||'USD',date:q.date||q.createdAt,href:'/dashboard/quotes'})),
     ...proposals.map(p=>({id:p.id,kind:'Proposal',title:p.title||p.clientName,status:p.status,amount:Number(p.amount),currency:p.currency||'USD',date:p.createdAt,href:'/dashboard/proposals'})),
     ...expenses.map(e=>({id:e.id,kind:'Expense',title:e.description||'Expense',status:'recorded',amount:Number(e.amount),currency:e.currency||'USD',date:e.createdAt||e.date,href:'/dashboard/expenses'})),
   ];

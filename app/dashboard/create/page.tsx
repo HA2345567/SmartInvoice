@@ -279,8 +279,15 @@ export default function CreateInvoice() {
   }, [getEffectiveToken]);
 
   const generateInvoiceNumber = useCallback(async () => {
-    if (authLoading || documentKindRef.current!=='invoice' || new URLSearchParams(window.location.search).has('edit')) return;
-    const requestId=++numberSuggestionRequest.current;
+    const kind = documentKindRef.current;
+    if (authLoading || new URLSearchParams(window.location.search).has('edit')) return;
+    const cachedNumber = documentNumbers.current[kind];
+    if (cachedNumber) {
+      setInvoiceData(prev => prev.invoiceNumber ? prev : { ...prev, invoiceNumber: cachedNumber });
+      return;
+    }
+    const requestId = ++numberSuggestionRequest.current;
+    const requestedType = kind === 'invoice' ? invoiceData.invoiceType : kind;
     try {
       const token = getEffectiveToken();
       if (!token) {
@@ -291,25 +298,27 @@ export default function CreateInvoice() {
         Authorization: `Bearer ${token}`,
       };
 
-      const response = await fetch('/api/invoices/generate-number?type='+encodeURIComponent(invoiceData.invoiceType), {
+      const response = await fetch('/api/invoices/generate-number?type=' + encodeURIComponent(requestedType), {
         headers,
         credentials: 'include',
       });
       if (response.ok) {
         const { invoiceNumber } = await response.json();
-        if(requestId!==numberSuggestionRequest.current||documentKindRef.current!=='invoice'||new URLSearchParams(window.location.search).has('edit'))return;
+        if (requestId !== numberSuggestionRequest.current || documentKindRef.current !== kind || new URLSearchParams(window.location.search).has('edit')) return;
         if (invoiceNumber) {
+          documentNumbers.current[kind] = invoiceNumber;
           setInvoiceData(prev => {
-            if(prev.invoiceNumber&&prev.invoiceNumber!==automaticInvoiceNumber.current)return prev;
-            automaticInvoiceNumber.current=invoiceNumber;return {...prev,invoiceNumber};
+            if (kind === 'invoice' && prev.invoiceNumber && prev.invoiceNumber !== automaticInvoiceNumber.current) return prev;
+            if (kind === 'invoice') automaticInvoiceNumber.current = invoiceNumber;
+            return { ...prev, invoiceNumber };
           });
           return;
         }
       }
     } catch (error) {
-      console.error('Error generating invoice number:', error);
+      console.error('Error generating document number:', error);
     }
-  }, [getEffectiveToken, authLoading,invoiceData.invoiceType]);
+  }, [getEffectiveToken, authLoading, invoiceData.invoiceType, documentKind]);
 
   useEffect(() => {
     fetchClients();

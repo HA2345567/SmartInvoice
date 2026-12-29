@@ -124,7 +124,7 @@ export function RuneyDashboard({ userName, totalRevenue, totalInvoices, paidInvo
     const points = Array.from({ length: days }, (_, index) => {
       const date = new Date(start);
       date.setDate(start.getDate() + index);
-      return { key: date.toDateString(), day: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), paid: 0, invoiced: 0, expenses: 0, balance: 0 };
+      return { key: date.toDateString(), day: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), paid: 0, invoiced: 0, quoted: 0, expenses: 0, balance: 0 };
     });
     const byDate = new Map(points.map((point, index) => [point.key, index]));
     invoices.forEach((invoice) => {
@@ -135,16 +135,57 @@ export function RuneyDashboard({ userName, totalRevenue, totalInvoices, paidInvo
       if (!['draft','void','cancelled'].includes(invoice.status)) points[index].invoiced += Number(invoice.amount || 0);
       if (invoice.status === 'paid') points[index].paid += Number(invoice.amount || 0);
     });
+    (documents || []).forEach((doc) => {
+      if (doc.kind.toLowerCase() !== 'quote' || !doc.date) return;
+      const index = byDate.get(dashboardDate(doc.date)?.toDateString() || '');
+      if (index !== undefined) points[index].quoted += Number(doc.amount || 0);
+    });
     expenses.forEach((expense) => {
       if (!expense.date) return;
       const index = byDate.get(dashboardDate(expense.date)?.toDateString() || '');
       if (index !== undefined) points[index].expenses += Number(expense.amount || 0);
     });
-    let balance = 0;
-    return points.map((point) => { balance += point.paid - point.expenses; return { ...point, balance }; });
-  }, [invoices, expenses, range]);
+    let balance = 0, totalPaid = 0, totalInvoiced = 0, totalQuoted = 0, totalExpenses = 0;
+    return points.map((point) => {
+      totalPaid += point.paid;
+      totalInvoiced += point.invoiced;
+      totalQuoted += point.quoted;
+      totalExpenses += point.expenses;
+      balance += point.paid - point.expenses;
+      return {
+        ...point,
+        paid: totalPaid,
+        invoiced: totalInvoiced,
+        quoted: totalQuoted,
+        expenses: totalExpenses,
+        balance,
+      };
+    });
+  }, [invoices, expenses, documents, range]);
 
-  const recentActivity = useMemo(() => [...invoices].sort((a, b) => new Date(b.createdAt || b.date || 0).getTime() - new Date(a.createdAt || a.date || 0).getTime()).slice(0, 4), [invoices]);
+  const recentActivity = useMemo(() => {
+    const combined: Array<{ id: string; title: string; subtitle: string; amount: number; currency?: string; date?: string; href: string }> =
+      documents && documents.length
+        ? documents.map((doc) => ({
+            id: `${doc.kind}-${doc.id}`,
+            title: `${doc.kind} · ${doc.title} · ${doc.status}`,
+            subtitle: dateLabel(doc.date),
+            amount: Number(doc.amount || 0),
+            currency: doc.currency,
+            date: doc.date,
+            href: doc.href,
+          }))
+        : invoices.map((invoice) => ({
+            id: `invoice-${invoice.id}`,
+            title: `Invoice ${invoice.invoiceNumber} · ${invoice.status}`,
+            subtitle: `${invoice.clientName} · ${dateLabel(invoice.createdAt || invoice.date)}`,
+            amount: Number(invoice.amount || 0),
+            currency: invoice.clientCurrency,
+            date: invoice.createdAt || invoice.date,
+            href: '/dashboard/invoices',
+          }));
+    return combined.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+  }, [documents, invoices]);
   const recentProjects = projects.filter((project) => project.status === 'active' || project.status === 'planning').slice(0, 4);
   const latestTasks = openTasks.slice(0, 5);
   const monthly = Array.from({length: 3}, (_, index) => {
@@ -176,12 +217,12 @@ export function RuneyDashboard({ userName, totalRevenue, totalInvoices, paidInvo
     </section>
 
     <section className={`${panel} px-4 pb-3 pt-4 sm:px-5`} aria-label="Cashflow balance chart">
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium text-zinc-400">Balance</p><p className="mt-0.5 text-[27px] font-semibold tracking-[-0.045em] text-zinc-100">{money(profit)}</p></div><div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-zinc-400"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Paid <b className="font-medium text-zinc-200">{periodPaidCount}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-zinc-200" />Invoiced <b className="font-medium text-zinc-200">{periodInvoiceCount}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-zinc-500" />Quoted <b className="font-medium text-zinc-200">{quoted === null ? 'Unavailable' : money(quoted)}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />Expenses <b className="font-medium text-zinc-200">{money(expenseTotal)}</b></span></div></div>
-      <div className="h-[210px] w-full sm:h-[250px]" role="img" aria-label="Cashflow balance over the selected period"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}><defs><linearGradient id="runeyBalanceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#9ca3af" stopOpacity={0.17} /><stop offset="100%" stopColor="#9ca3af" stopOpacity={0.005} /></linearGradient></defs><CartesianGrid vertical={false} stroke="rgba(255,255,255,.035)" /><XAxis dataKey="day" axisLine={false} tickLine={false} interval={Math.max(1, Math.floor(Number(range) / 14))} tick={{ fill: '#626262', fontSize: 9 }} /><YAxis hide domain={['auto', 'auto']} /><Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #2c2c2c', borderRadius: 12, fontSize: 11 }} formatter={(value: number) => [money(value), 'Balance']} /><Area type="monotone" dataKey="balance" stroke="#a3a3a3" strokeWidth={2} fill="url(#runeyBalanceFill)" activeDot={{ r: 3, fill: '#f4f4f5', stroke: '#f4f4f5' }} /></AreaChart></ResponsiveContainer></div>
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium text-zinc-400">Balance</p><p className="mt-0.5 text-[27px] font-semibold tracking-[-0.045em] text-zinc-100">{money(profit)}</p></div><div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-zinc-400"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Paid <b className="font-medium text-zinc-200">{periodPaidCount}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-zinc-200" />Invoiced <b className="font-medium text-zinc-200">{periodInvoiceCount}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-sky-400" />Quoted <b className="font-medium text-zinc-200">{quoted === null ? 'Unavailable' : money(quoted)}</b></span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />Expenses <b className="font-medium text-zinc-200">{money(expenseTotal)}</b></span></div></div>
+      <div className="h-[210px] w-full sm:h-[250px]" role="img" aria-label="Paid, invoiced, quoted, and expenses over the selected period"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="runeyInvoicedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#e4e4e7" stopOpacity={0.14} /><stop offset="100%" stopColor="#e4e4e7" stopOpacity={0.0} /></linearGradient><linearGradient id="runeyPaidFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity={0.22} /><stop offset="100%" stopColor="#10b981" stopOpacity={0.0} /></linearGradient><linearGradient id="runeyQuotedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.14} /><stop offset="100%" stopColor="#38bdf8" stopOpacity={0.0} /></linearGradient><linearGradient id="runeyExpensesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f43f5e" stopOpacity={0.18} /><stop offset="100%" stopColor="#f43f5e" stopOpacity={0.0} /></linearGradient></defs><CartesianGrid vertical={false} stroke="rgba(255,255,255,.045)" /><XAxis dataKey="day" axisLine={false} tickLine={false} interval={Math.max(1, Math.floor(Number(range) / 14))} tick={{ fill: '#71717a', fontSize: 10 }} /><YAxis hide domain={[0, 'auto']} /><Tooltip contentStyle={{ background: '#18181b', border: '1px solid #2c2c2c', borderRadius: 12, fontSize: 11, color: '#f4f4f5' }} formatter={(value: number, name: string) => [money(value), name.charAt(0).toUpperCase() + name.slice(1)]} /><Area type="monotone" dataKey="invoiced" name="Invoiced" stroke="#e4e4e7" strokeWidth={1.8} fill="url(#runeyInvoicedFill)" activeDot={{ r: 3, fill: '#e4e4e7', stroke: '#e4e4e7' }} /><Area type="monotone" dataKey="quoted" name="Quoted" stroke="#38bdf8" strokeWidth={1.8} strokeDasharray="4 3" fill="url(#runeyQuotedFill)" activeDot={{ r: 3, fill: '#38bdf8', stroke: '#38bdf8' }} /><Area type="monotone" dataKey="paid" name="Paid" stroke="#10b981" strokeWidth={2.2} fill="url(#runeyPaidFill)" activeDot={{ r: 3.5, fill: '#10b981', stroke: '#10b981' }} /><Area type="monotone" dataKey="expenses" name="Expenses" stroke="#f43f5e" strokeWidth={1.8} fill="url(#runeyExpensesFill)" activeDot={{ r: 3, fill: '#f43f5e', stroke: '#f43f5e' }} /></AreaChart></ResponsiveContainer></div>
     </section>
 
     <section className="grid gap-3 md:grid-cols-2">
-      <article className={`${panel} min-h-[165px]`}><SectionHeading icon={Activity} title="Activities" detail="Latest updates" />{recentActivity.length ? <div className="mt-3 divide-y divide-white/[0.04] px-5">{recentActivity.map((invoice) => <div key={invoice.id} className="flex items-center justify-between gap-3 py-2.5"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.035]"><FileText className="h-3.5 w-3.5 text-zinc-400" /></span><div className="min-w-0"><p className="truncate text-xs font-medium text-zinc-300">Invoice {invoice.invoiceNumber} · {invoice.status}</p><p className="mt-0.5 truncate text-[11px] text-zinc-400">{invoice.clientName} · {dateLabel(invoice.createdAt || invoice.date)}</p></div></div><span className="shrink-0 text-xs tabular-nums text-zinc-400">{money(invoice.amount)}</span></div>)}</div> : <div className="flex min-h-[95px] items-center justify-center px-5 text-[11px] text-zinc-400">No activity yet.</div>}</article>
+      <article className={`${panel} min-h-[165px]`}><SectionHeading icon={Activity} title="Activities" detail={`${recentActivity.length} updates`} />{recentActivity.length ? <div className="mt-3 max-h-[260px] divide-y divide-white/[0.04] overflow-y-auto px-5">{recentActivity.map((item) => <Link key={item.id} href={item.href} className="flex items-center justify-between gap-3 py-2.5 transition hover:bg-white/[0.02]"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.035]"><FileText className="h-3.5 w-3.5 text-zinc-400" /></span><div className="min-w-0"><p className="truncate text-xs font-medium text-zinc-300">{item.title}</p><p className="mt-0.5 truncate text-[11px] text-zinc-400">{item.subtitle}</p></div></div><span className="shrink-0 text-xs tabular-nums text-zinc-400">{money(item.amount)}</span></Link>)}</div> : <div className="flex min-h-[95px] items-center justify-center px-5 text-[11px] text-zinc-400">No activity yet.</div>}</article>
       <article className={`${panel} min-h-[165px]`}>
         <SectionHeading icon={ListTodo} title="Next actions" detail="Keep work moving"/>
         <div className="space-y-1 px-5 pb-4 pt-2">

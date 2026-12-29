@@ -14,7 +14,7 @@ import './landing-structure.css';
 import './landing-bento.css';
 
 const creatorHref='/dashboard/create';
-const supportHref='mailto:support@smartinvoice.dev';
+const supportHref='mailto:supply@smartinvoice.dev';
 
 function Brand(){return <Link href="/" className="sl-brand" aria-label="SmartInvoice home"><span><img src="/brand/pixel-s.svg" alt="" width={21} height={21}/></span>SmartInvoice</Link>;}
 function SectionTitle({title,description,center=false}:{title:React.ReactNode;description?:string;center?:boolean}){return <div className={`sl-section-title${center?' is-centered':''}`}><h2>{title}</h2>{description&&<p>{description}</p>}</div>;}
@@ -33,7 +33,7 @@ export default function SmartInvoiceLanding(){
 
   <main id="main-content">
    <section className="sl-hero sl-shell" aria-labelledby="sl-hero-heading"><a href="#templates" className="sl-announcement"><span>New</span>SmartInvoice V2 is coming — view new invoices<ArrowUpRight/></a><h1 id="sl-hero-heading">Invoice smarter.<br/>Get paid faster.</h1><p>Make every invoice feel like your business.<br className="sl-desktop-break"/> Create a free PDF, then keep your customers and work together.</p><div className="sl-hero-actions"><a href="#pricing" className="sl-button sl-secondary">See pricing<ChevronRight/></a><Link href={creatorHref} className="sl-button sl-primary">Create free invoice<ArrowUpRight/></Link></div><span className="sl-hero-footnote">Start with a free invoice. No account needed for your first PDF.</span></section>
-   <figure className="sl-shell sl-hero-stage sl-dashboard-showcase"><Link href="/dashboard" aria-label="Explore the SmartInvoice dashboard"><img src="/landing/dashboard-hero.webp" alt="SmartInvoice dashboard with example revenue, invoices, projects and tasks" width={1440} height={667} decoding="async" fetchPriority="high"/></Link></figure>
+   <figure className="sl-shell sl-hero-stage sl-dashboard-showcase"><Link href="/dashboard" aria-label="Explore the SmartInvoice dashboard"><img src="/landing/dashboard-hero.webp?v=hero-studio-north" alt="SmartInvoice dashboard with example revenue, invoices, projects and tasks" width={1024} height={569} decoding="async" fetchPriority="high"/></Link></figure>
 
    <LandingOverview/>
    <FeatureShowcases/>
