@@ -40,12 +40,6 @@ export function AuthSplitShell({
   },[]);
   return (
     <div className={`auth-shell ${fixedViewport?'auth-shell-fixed':''} relative flex min-h-screen items-center justify-center bg-[#050607] p-4 text-zinc-100 sm:p-6`}>
-      {/* Subtle ambient backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03),transparent_60%)]"
-      />
-
       <div className="auth-card relative z-10 grid w-full max-w-[960px] overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#090a0c] shadow-[0_32px_100px_rgba(0,0,0,0.85)] md:min-h-[590px] md:grid-cols-[1.08fr_1fr]">
         {/* Left Visual Panel */}
         <div className={`auth-visual relative hidden overflow-hidden bg-[#090a0c] md:flex md:flex-col md:justify-between ${videoSrc?'auth-visual-video':''}`}>
