@@ -29,7 +29,10 @@ const features: Feature[] = [
   { id:'help', title:'Find your way, at your own pace.', copy:'Browse practical guides to customers, projects, documents and workspace settings.', group:'Workspace', background:'redwood-forest' },
 ];
 
-const featureImage=(id:string)=>`/landing/features/${id}.webp${id==="products"?"?v=catalog-retake":""}`;
+const featureImage=(id:string)=>{
+  const v:Record<string,string>={products:'products-retake',create:'create-retina',invoices:'invoices-retake',proposals:'proposals-retake',quotes:'quotes-retake'};
+  return `/landing/features/${id}.webp${v[id]?`?v=${v[id]}`:''}`;
+};
 
 export default function FeatureShowcases() {
   const [group, setGroup] = useState<Group | 'All'>('Invoicing');
@@ -44,7 +47,7 @@ export default function FeatureShowcases() {
       <p className="sl-tour-count" role="status">{visible.length} page previews · {group === 'All' ? 'The complete workspace' : group}</p>
       <div id="sl-tour-grid" className="sl-tour-grid">
         {visible.map((feature, index) => <article className="sl-tour-card" data-feature={feature.id} key={feature.id}>
-          <button type="button" className="sl-tour-art" style={{backgroundImage:`url('/landing/backgrounds/${feature.background}.webp')`}} onClick={() => setPreview(feature)} aria-label={`Enlarge ${feature.id === 'create' ? 'invoice creator' : feature.id} screenshot`}>
+          <button type="button" className="sl-tour-art" style={feature.id === 'create' ? undefined : {backgroundImage:`url('/landing/backgrounds/${feature.background}.webp')`}} onClick={() => setPreview(feature)} aria-label={`Enlarge ${feature.id === 'create' ? 'invoice creator' : feature.id} screenshot`}>
             <img src={featureImage(feature.id)} alt={`${feature.id === 'create' ? 'Invoice creator' : feature.id} page in SmartInvoice`} width={1272} height={900} loading="lazy" decoding="async"/>
           </button>
           <div className="sl-tour-caption"><div className="sl-tour-label"><span>{String(index + 1).padStart(2, '0')} / {feature.id === 'create' ? 'Invoice creator' : feature.id === 'clients' ? 'Customers' : feature.id === 'agent' ? 'AI workspace' : feature.id}</span></div><h3>{feature.title}</h3><p>{feature.copy}</p><Link href={`/dashboard/${feature.id}`}>Explore {feature.id === 'create' ? 'the invoice creator' : feature.id === 'clients' ? 'customers' : feature.id}<ArrowUpRight aria-hidden="true"/></Link></div>

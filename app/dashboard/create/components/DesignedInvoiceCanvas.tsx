@@ -9,6 +9,7 @@ import { ImagePlus, LayoutTemplate, Plus, RotateCcw, Trash2 } from 'lucide-react
 import { InvoiceBusinessLogo } from './InvoiceBusinessLogo';
 import { InvoiceDateField, InvoicePartyFields } from './InvoicePartyFields';
 import { InvoicePaymentMenu } from './InvoicePaymentMenu';
+import { InvoiceCurrencyMenu } from './InvoiceCurrencyMenu';
 import { invoiceHeaderCover,invoiceCoverPosition } from '@/lib/invoice-header-cover';
 import {RepositionableInvoiceCover} from './RepositionableInvoiceCover';
 import {invoiceAppearancePreset} from '@/lib/invoice-appearance';
@@ -338,7 +339,11 @@ export function DesignedInvoiceCanvas({
   const paymentSection = data.showPaymentDetails !== false && (
     <section className="design-payment-section">
       <h3 className="design-label">Payment details</h3>
-      <InvoicePaymentMenu value={data.paymentMethod ?? 'Bank Transfer'} onChange={(value) => set('paymentMethod', value)} />
+      <div className="flex flex-wrap items-center gap-3">
+        <InvoicePaymentMenu value={data.paymentMethod ?? 'Bank Transfer'} onChange={(value) => set('paymentMethod', value)} />
+        <span className="h-3.5 w-px bg-zinc-200" aria-hidden="true" data-pdf-hide />
+        <InvoiceCurrencyMenu value={documentCurrency(data.clientCurrency) || 'USD'} onChange={(code) => set('clientCurrency', code)} />
+      </div>
       <InvoiceTextarea
         aria-label="Payment notes"
         rows={3}

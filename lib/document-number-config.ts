@@ -6,6 +6,9 @@ export const DOCUMENT_NUMBER_TYPES = {
 export type DocumentNumberType=keyof typeof DOCUMENT_NUMBER_TYPES;
 export const NUMBER_LIMIT=999_999_999;
 export const NUMBER_COUNTER_PREFIX='_internal_document_number_';
+export function documentNumberType(value:unknown):DocumentNumberType {
+ const type=String(value||'sales');return Object.hasOwn(DOCUMENT_NUMBER_TYPES,type)?type as DocumentNumberType:'sales';
+}
 export function invoiceNumberType(value:unknown):DocumentNumberType {
  const type=String(value||'sales');return Object.hasOwn(DOCUMENT_NUMBER_TYPES,type)&&!['quote','proposal','receipt'].includes(type)?type as DocumentNumberType:'sales';
 }

@@ -46,6 +46,9 @@
 .si-site .sl-overview-art-invoices {background-image:url('/landing/backgrounds/viridian-rays.webp');}
 .si-site .sl-restored-feature-tour .sl-product-tour {padding-top:26px;}
 .si-site .sl-restored-feature-tour .sl-tour-art {background-position:center;background-size:cover;}
+.si-site .sl-restored-feature-tour .sl-tour-card[data-feature=create] .sl-tour-art {padding:0;background:transparent;}
+.si-site .sl-restored-feature-tour .sl-tour-card[data-feature=create] .sl-tour-art::before {display:none;}
+.si-site .sl-restored-feature-tour .sl-tour-card[data-feature=create] .sl-tour-art img {border:0;border-radius:0;box-shadow:none;object-fit:cover;object-position:top;}
 .si-site .sl-restored-feature-tour .sl-tour-card[data-feature=products] .sl-tour-art img {object-fit:cover;object-position:top;border-radius:7px 7px 0 0;}
 .si-site .sl-overview-caption {padding:12px 24px 30px;}
 .si-site .sl-walkthrough-groups {display:flex;gap:0;border-top:1px solid var(--sl-line);overflow-x:auto;}
