@@ -16,7 +16,7 @@
 .dashboard-dark [data-invoice-paper] :focus-visible { outline:2px solid #52525b !important; outline-offset:2px; }
 .dashboard-dark [data-invoice-paper] input:focus-visible,
 .dashboard-dark [data-invoice-paper] textarea:focus-visible,
-.dashboard-dark [data-invoice-paper] select:focus-visible {outline:0!important;box-shadow:inset 0 -2px 0 #16a34a!important;}
+.dashboard-dark [data-invoice-paper] select:focus-visible {outline:0!important;box-shadow:none!important;}
 .dashboard-dark [data-invoice-paper] input[type=date]::-webkit-calendar-picker-indicator { filter:none; opacity:.6; }
 .dashboard-dark [data-invoice-paper] option { color:#27272a; background:white; }
 .dashboard-dark [data-invoice-paper] button { color:#71717a; }
@@ -150,9 +150,27 @@
 .payment-brand-stripe,.payment-brand-paypal,.payment-brand-bitcoin {background:#fff;}
 .payment-brand-wise {background:#173300;}
 .payment-brand-revolut {background:#111318;}
+.payment-icon-bank {background:#e0e7ff;color:#3730a3;}
+.payment-icon-card {background:#e0f2fe;color:#0369a1;}
+.payment-icon-cash {background:#dcfce7;color:#15803d;}
+.payment-icon-check {background:#f4f4f5;color:#3f3f46;}
+.invoice-currency-glass {width:248px;}
+.invoice-currency-badge {display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex-shrink:0;border-radius:999px;font-size:10px;font-weight:700;line-height:1;letter-spacing:-0.02em;}
+.currency-usd {background:#dcfce7;color:#15803d;}
+.currency-eur {background:#dbeafe;color:#1d4ed8;}
+.currency-gbp {background:#ede9fe;color:#6d28d9;}
+.currency-inr {background:#ffedd5;color:#c2410c;}
+.currency-cad {background:#fee2e2;color:#b91c1c;}
+.currency-aud {background:#e0f2fe;color:#0369a1;}
+.currency-jpy {background:#fce7f3;color:#be185d;}
+.currency-sgd {background:#fef3c7;color:#b45309;}
+.currency-aed {background:#ccfbf1;color:#0f766e;}
+.currency-chf {background:#f4f4f5;color:#27272a;}
+.design-document-footer .invoice-currency-badge {width:19px;height:19px;font-size:9px;}
+.invoice-currency-trigger {gap:6px !important;}
 .dashboard-dark [data-invoice-paper] .invoice-payment-trigger {display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:3px 0;border:0;border-radius:0;background:transparent;color:var(--invoice-ink,#334155);font-size:12px;line-height:20px;}
 .dashboard-dark [data-invoice-paper] .invoice-payment-trigger:hover {background:transparent;}
-.invoice-payment-trigger .invoice-payment-mark:not([class*=payment-brand]) {background:transparent;color:#64748b;}
+.invoice-payment-trigger .invoice-payment-mark:not([class*=payment-brand]):not([class*=payment-icon]) {background:transparent;color:#64748b;}
 .invoice-payment-trigger:focus-visible {outline:none!important;box-shadow:0 2px 0 #64748b;}
 @media(prefers-reduced-transparency:reduce) {.invoice-payment-glass {background:#24262b;backdrop-filter:none;-webkit-backdrop-filter:none;}}
 @media(prefers-reduced-motion:reduce) {.invoice-payment-glass {animation:none!important;transition:none!important;}}
@@ -597,9 +615,9 @@
 
 /* Reference proportions: readable black paper, balanced columns and restrained totals. */
 .design-midnight .design-document-body {padding-top:40px;}
-.design-midnight .design-parties {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 150px;gap:32px;margin-top:28px;padding-bottom:20px;border-bottom:1px solid var(--design-line);}
-.dashboard-dark [data-invoice-paper] .design-midnight .design-title {font-size:24px;line-height:1.2;}
-.design-midnight .design-heading > input {top:32px;}
+.design-midnight .design-parties {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 150px;gap:32px;margin-top:44px;padding-bottom:20px;border-bottom:1px solid var(--design-line);}
+.dashboard-dark [data-invoice-paper] .design-midnight .design-title {font-size:clamp(36px,5.5vw,56px);line-height:1.05;font-weight:600;letter-spacing:-.045em;}
+.design-midnight .design-heading > input {top:58px;}
 .design-midnight .invoice-business-logo {top:-18px;width:var(--invoice-logo-size,40px)!important;height:var(--invoice-logo-size,40px)!important;}
 .design-midnight .design-financials {margin-top:40px;padding-top:0;border:0;}
 .design-midnight .design-items th:first-child {width:58%;}

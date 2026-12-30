@@ -1,8 +1,8 @@
-import {withWorkspaceAccess} from '@/lib/workspace-access';
-import {getWorkspaceUser} from '@/lib/workspace-access';
+import { withWorkspaceAccess, getWorkspaceUser } from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { DatabaseService } from '@/lib/database';
-import { AuthService } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { previewDocumentNumber } from '@/lib/document-numbering';
+import { documentNumberType } from '@/lib/document-number-config';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,12 +13,17 @@ async function GETHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const invoiceNumber = await DatabaseService.generateInvoiceNumber(user.id,request.nextUrl.searchParams.get('type')||'sales');
-    
-    return NextResponse.json({ invoiceNumber },{headers:{'Cache-Control':'private, no-store'}});
+    const type = documentNumberType(request.nextUrl.searchParams.get('type') || 'sales');
+    const preview = await previewDocumentNumber(prisma, user.id, type);
+
+    return NextResponse.json(
+      { invoiceNumber: preview.number, type: preview.type, prefix: preview.prefix },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (error) {
-    console.error('Generate invoice number error:', error);
-    return NextResponse.json({ error: 'Failed to generate invoice number' }, { status: 500 });
+    console.error('Generate document number error:', error);
+    return NextResponse.json({ error: 'Failed to generate document number' }, { status: 500 });
   }
 }
-export const GET=withWorkspaceAccess(GETHandler);
+
+export const GET = withWorkspaceAccess(GETHandler);
