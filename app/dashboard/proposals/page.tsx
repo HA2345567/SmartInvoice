@@ -2,6 +2,7 @@
 import {CardGridSkeleton} from '@/components/ui/dashboard-skeletons';
 import {useQuickCreate} from '@/hooks/use-quick-create';
 import {calculateProposalFinancials} from '@/lib/proposal-financials';
+import { AI_FEATURES_ENABLED } from '@/lib/product-availability';
 import RuneyPageOverview from '../components/RuneyPageOverview';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -118,7 +119,7 @@ export default function ProposalsPage() {
     validDays: 30,
     terms: '',
     notes: '',
-    generateAI: true,
+    generateAI: false,
   });
 
   const getEffectiveToken = useCallback(() => {
@@ -340,7 +341,7 @@ export default function ProposalsPage() {
       validDays: 30,
       terms: '',
       notes: '',
-      generateAI: true,
+      generateAI: false,
     });
   };
 
@@ -426,14 +427,6 @@ export default function ProposalsPage() {
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight text-white flex items-center gap-3">
             Proposals
-            <Badge
-              variant="outline"
-              className="text-xs"
-              style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
-            >
-              <Sparkles className="w-3 h-3 mr-1" />
-              AI Powered
-            </Badge>
           </h1>
           <p className="text-base" style={{ color: '#939ea9' }}>
             Track proposed value, acceptance and pipeline.
@@ -475,7 +468,7 @@ export default function ProposalsPage() {
               <DialogHeader>
                 <DialogTitle className="text-white">Create Proposal</DialogTitle>
                 <DialogDescription style={{ color: '#939ea9' }}>
-                  Fill in client and scope details. AI will automatically generate summary and recommendations.
+                  Add the client, scope, line items and terms for your proposal.
                 </DialogDescription>
               </DialogHeader>
 
@@ -759,7 +752,7 @@ export default function ProposalsPage() {
                         <div>
                           <div className="flex items-center gap-2">
                             <p className="font-bold text-white">{proposal.title}</p>
-                            {proposal.aiSummary && (
+                            {AI_FEATURES_ENABLED && proposal.aiSummary && (
                               <Badge
                                 variant="outline"
                                 className="text-[10px] px-1.5"
@@ -857,7 +850,7 @@ export default function ProposalsPage() {
                         </div>
                       </div>
                     </div>
-                    {proposal.aiSummary && (
+                    {AI_FEATURES_ENABLED && proposal.aiSummary && (
                       <div
                         className="mt-3 p-3 rounded-lg text-sm"
                         style={{ background: 'rgba(212,212,216,0.05)', border: '1px solid rgba(212,212,216,0.15)' }}

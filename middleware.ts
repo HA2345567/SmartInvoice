@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {AI_FEATURES_ENABLED,isAiFeaturePath} from './lib/product-availability';
 
 function base64UrlToUint8Array(base64Url: string): Uint8Array {
   const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
@@ -52,6 +53,7 @@ async function verifyJwtEdge(token: string, secret: string): Promise<boolean> {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if(!AI_FEATURES_ENABLED&&isAiFeaturePath(pathname))return NextResponse.json({error:'AI features are coming soon.',code:'FEATURE_COMING_SOON'},{status:503,headers:{'Cache-Control':'no-store'}});
 
   // Allow guest access to invoice creation & PDF download without sign-up
   if (pathname === '/dashboard/create' || pathname.startsWith('/dashboard/create/')) {
@@ -79,5 +81,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*'],
+  matcher: ['/dashboard/:path*','/api/ai/:path*','/api/agent/:path*','/api/expenses/scan'],
 };

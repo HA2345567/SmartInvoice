@@ -2,6 +2,7 @@ import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
+import {selectReportCurrency} from '@/lib/report-currency-selection';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -20,7 +21,8 @@ async function GETHandler(request: NextRequest) {
     const startDate = searchParams.get('startDate') || new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0];
     const endDate = searchParams.get('endDate') || new Date().toISOString().split('T')[0];
 
-    const invoices = await DatabaseService.getInvoicesSummary(user.id, { startDate, endDate });
+    const allInvoices = await DatabaseService.getInvoicesSummary(user.id, { startDate, endDate });
+    const {rows:invoices,currency,currencies}=selectReportCurrency(allInvoices,searchParams.get('currency'));
 
     let totalRevenue = 0;
     let totalTaxCollected = 0;
@@ -55,6 +57,7 @@ async function GETHandler(request: NextRequest) {
         clientName: inv.clientName,
         date: inv.date,
         status: inv.status,
+        currency,
         subtotal: subtotal,
         taxRate: taxRate,
         taxAmount: taxAmount,
@@ -66,7 +69,7 @@ async function GETHandler(request: NextRequest) {
       rate,
       taxableAmount: data.taxable,
       taxAmount: data.tax,
-      taxType: rate.includes('18') ? 'IGST' : 'GST',
+      taxType: 'Tax',
     }));
 
     const monthlyTax: { [month: string]: { revenue: number; tax: number } } = {};
@@ -82,6 +85,7 @@ async function GETHandler(request: NextRequest) {
       });
 
     return NextResponse.json({
+      currency,currencies,
       period: { startDate, endDate },
       summary: {
         totalRevenue,

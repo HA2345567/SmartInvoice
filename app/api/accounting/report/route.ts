@@ -2,6 +2,8 @@ import {withWorkspaceAccess} from '@/lib/workspace-access';
 import { NextRequest, NextResponse } from 'next/server';
 import {getWorkspaceUser as getAuthUser} from '@/lib/workspace-access';
 import { DatabaseService } from '@/lib/database';
+import {selectReportCurrency} from '@/lib/report-currency-selection';
+import {reportCurrency} from '@/lib/report-data';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -21,14 +23,17 @@ async function GETHandler(request: NextRequest) {
     const startDate = searchParams.get('startDate') || new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0];
     const endDate = searchParams.get('endDate') || new Date().toISOString().split('T')[0];
 
-    const [invoices, dbExpenses] = await Promise.all([
+    const [allInvoices, dbExpenses] = await Promise.all([
       DatabaseService.getInvoicesSummary(user.id, { startDate, endDate }),
       DatabaseService.getExpenses(user.id),
     ]);
+    const selection=selectReportCurrency([...allInvoices,...dbExpenses],searchParams.get('currency'));
+    const {currency,currencies}=selection;
+    const invoices=allInvoices.filter(row=>reportCurrency(row)===currency);
     const expenses = (dbExpenses || [])
       .filter((e: any) => {
         const eDate = e.date || '';
-        return eDate >= startDate && eDate <= endDate;
+        return eDate >= startDate && eDate <= endDate && reportCurrency(e)===currency;
       })
       .map((e: any) => ({
         id: e.id,
@@ -116,6 +121,7 @@ async function GETHandler(request: NextRequest) {
     switch (reportType) {
       case 'profit-loss':
         return NextResponse.json({
+          currency,currencies,
           period: { startDate, endDate },
           summary: {
             grossRevenue,
@@ -135,6 +141,7 @@ async function GETHandler(request: NextRequest) {
 
       case 'balance-sheet':
         return NextResponse.json({
+          currency,currencies,
           asOf: endDate,
           assets,
           liabilities,
@@ -149,6 +156,7 @@ async function GETHandler(request: NextRequest) {
 
       case 'cash-flow':
         return NextResponse.json({
+          currency,currencies,
           period: { startDate, endDate },
           operating: {
             netIncome: netProfit,

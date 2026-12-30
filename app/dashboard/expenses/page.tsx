@@ -1,4 +1,5 @@
 'use client';
+import {AI_FEATURES_ENABLED} from '@/lib/product-availability';
 import {TableDirectorySkeleton} from '@/components/ui/dashboard-skeletons';
 import { RuneyExpenseDialog } from '../components/RuneyExpenseDialog';
 import RuneyPageOverview from '../components/RuneyPageOverview';
@@ -493,14 +494,6 @@ export default function ExpensesPage() {
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight text-white flex items-center gap-3">
             Expenses
-            <Badge
-              variant="outline"
-              className="text-xs"
-              style={{ background: 'rgba(212,212,216,0.15)', color: '#d4d4d8', border: '1px solid rgba(212,212,216,0.3)' }}
-            >
-              <Sparkles className="w-3 h-3 mr-1" />
-              AI Powered
-            </Badge>
           </h1>
           <p className="text-base" style={{ color: '#939ea9' }}>
             Track spending, vendors and categories across your business.
@@ -526,7 +519,7 @@ export default function ExpensesPage() {
 
       <RuneyPageOverview kind="expenses" records={expenses} />
 
-      <details className="rounded-2xl border border-white/5 bg-[#262626] p-4"><summary className="cursor-pointer text-xs text-zinc-500">Receipt tools</summary>{/* AI Receipt Scanning Area */}
+      {AI_FEATURES_ENABLED && <details className="rounded-2xl border border-white/5 bg-[#262626] p-4"><summary className="cursor-pointer text-xs text-zinc-500">Receipt tools</summary>{/* AI Receipt Scanning Area */}
       <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }} className="p-6">
         <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
           <Sparkles className="w-5 h-5" style={{ color: '#d4d4d8' }} />
@@ -551,7 +544,7 @@ export default function ExpensesPage() {
         )}
       </Card>
 
-      </details>{/* Category Breakdown */}
+      </details>}{/* Category Breakdown */}
       {summary && Object.keys(summary.categoryBreakdown).length > 0 && (
         <Card style={{ background: '#262626', border: '1px solid #3b424a', borderRadius: '8px' }}>
           <CardHeader>
@@ -635,7 +628,7 @@ export default function ExpensesPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="break-words font-bold text-white">{expense.description}</p>
-                        {expense.aiCategorized && (
+                        {AI_FEATURES_ENABLED && expense.aiCategorized && (
                           <Badge
                             variant="outline"
                             className="text-[10px] px-1.5 py-0"

@@ -1,0 +1,2 @@
+import {Sparkles} from 'lucide-react';
+export function AiComingSoon(){return <section className="settings-reference-card" aria-labelledby="ai-coming-soon-title"><span className="settings-tile-icon"><Sparkles aria-hidden="true"/></span><p className="mt-5 inline-flex rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-400">Coming soon</p><h2 id="ai-coming-soon-title" className="mt-4">AI features are on the way</h2><p className="settings-muted mt-2 max-w-lg">AI tools aren’t available in this release. We’ll introduce them in a future update.</p></section>;}

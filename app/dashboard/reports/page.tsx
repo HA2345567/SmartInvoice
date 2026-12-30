@@ -86,6 +86,8 @@ export default function ReportsPage() {
 }
 
 function AccountingReports() {
+  const [currency,setCurrency]=useState('');
+  const [currencies,setCurrencies]=useState<string[]>([]);
   const { toast } = useToast();
   const { session } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -157,7 +159,7 @@ function AccountingReports() {
       }
 
       const response = await fetch(
-        `/api/accounting/report?type=${type}&startDate=${startDate}&endDate=${endDate}`,
+        `/api/accounting/report?type=${type}&startDate=${startDate}&endDate=${endDate}&currency=${currency}`,
         {
           headers,
           credentials: 'include',
@@ -166,6 +168,7 @@ function AccountingReports() {
 
       if (response.ok) {
         const data = await response.json();
+        setCurrency(data.currency);setCurrencies(data.currencies||[data.currency]);
         switch (type) {
           case 'profit-loss':
             setProfitLoss(data);
@@ -199,7 +202,7 @@ function AccountingReports() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [getEffectiveToken, startDate, endDate, toast]);
+  }, [getEffectiveToken, startDate, endDate, toast,currency]);
 
   useEffect(() => {
     fetchReport(activeTab);
@@ -208,9 +211,7 @@ function AccountingReports() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      currency: currency||'USD',
     }).format(amount || 0);
   };
 
@@ -249,6 +250,8 @@ function AccountingReports() {
         csvContent += `Net Cash Flow,${cashFlow.netCashFlow}\r\n`;
       }
 
+      csvContent=csvContent.replaceAll('(USD)',`(${currency})`);
+      filename=filename.replace('.csv',`_${currency}.csv`);
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
@@ -290,12 +293,17 @@ function AccountingReports() {
             </Badge>
           </h1>
           <p className="text-sm sm:text-base text-[#939ea9]">
-            GAAP-aligned Profit & Loss, Balance Sheet, and Direct Cash Flow statements
+            Simplified financial summaries from your recorded invoices and expenses
           </p>
         </div>
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-white">Currency
+            <select aria-label="Accounting report currency" value={currency} onChange={event=>setCurrency(event.target.value)} className="h-10 rounded-lg border border-dashboard-border bg-dashboard-surface px-2">
+              {currencies.map(code=><option key={code} value={code}>{code}</option>)}
+            </select>
+          </label>
           <Button
             variant="outline"
             onClick={() => fetchReport(activeTab, true)}

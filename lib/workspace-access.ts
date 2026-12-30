@@ -1,4 +1,4 @@
-import {NextRequest,NextResponse} from 'next/server';
+import {NextRequest,NextResponse,after} from 'next/server';
 import {getAuthUser} from './auth-helpers';
 import {AuthService} from './auth';
 import {prisma} from './prisma';
@@ -95,7 +95,11 @@ export function createWorkspaceBoundary(resolve:typeof getWorkspaceUser,billing:
     }
     if(request.method!=='GET'){
      const response=await handler(request,...args);
-     if(response.status>=200&&response.status<400)invalidateRouteReads(user,request);
+     if(response.status>=200&&response.status<400){
+      invalidateRouteReads(user,request);
+      // Complete the user's write before optional external notifications run.
+      try{after(async()=>{try{const {publishWorkspaceMutation}=await import('./workspace-integrations');await publishWorkspaceMutation(user.id,request.method,request.nextUrl.pathname);}catch{/* Integration failures never undo successful business writes. */}});}catch{/* Direct handler tests have no Next request lifecycle. */}
+     }
      return response;
     }
     // Cache successful, actor-scoped reads briefly and coalesce concurrent misses.

@@ -24,7 +24,6 @@ const features: Feature[] = [
   { id:'tax', title:'Bring the tax details into view.', copy:'Review taxable amounts and collected tax by period. Export a summary to support your own checks.', group:'Business tools', background:'sunrise-rays' },
   { id:'reminders', title:'Follow up with the right context.', copy:'Review overdue invoices, reminder activity and the accounts that may need your attention.', group:'Business tools', background:'ember-dunes' },
   { id:'analytics', title:'Understand the patterns in your work.', copy:'Explore invoice performance, customer value and cash flow indicators from your workspace records.', group:'Business tools', background:'blue-glass' },
-  { id:'agent', title:'Review the next payment action.', copy:'Open the AI payment workspace to inspect overdue items and suggested follow-up actions.', group:'Workspace', background:'cloud-trails' },
   { id:'settings', title:'Make the workspace feel like yours.', copy:'Find business details, branding, invoicing preferences and the settings for your everyday workflow.', group:'Workspace', background:'alpine-pattern' },
   { id:'help', title:'Find your way, at your own pace.', copy:'Browse practical guides to customers, projects, documents and workspace settings.', group:'Workspace', background:'redwood-forest' },
 ];

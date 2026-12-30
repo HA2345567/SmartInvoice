@@ -1,6 +1,7 @@
 'use client';
 import {SettingsFormSkeleton} from '@/components/ui/dashboard-skeletons';
 import SettingsWorkspace from '../components/SettingsWorkspace';
+import {AiComingSoon} from '../components/AiComingSoon';
 import './settings.css';
 import './settings-layout.css';
 
@@ -118,7 +119,7 @@ const PROVIDER_DEFAULTS: Record<string, { model: string; placeholder: string; ba
 };
 
 export default function SettingsPage() {
-  return <SettingsWorkspace account={<AccountSettings section="profile" />} ai={<AccountSettings section="ai" />} />;
+  return <SettingsWorkspace account={<AccountSettings section="profile" />} ai={<AiComingSoon />} />;
 }
 
 const SettingsPanelContext=createContext('');

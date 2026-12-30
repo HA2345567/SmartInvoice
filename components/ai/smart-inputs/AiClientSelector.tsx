@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Loader2, Plus } from 'lucide-react';
+import { Search, Loader2, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { AnimatePresence, motion } from 'framer-motion';
 
 export interface Client {
@@ -27,11 +26,11 @@ interface AiClientSelectorProps {
 
 export function AiClientSelector({ clients, onSelect, value, onChange, className }: AiClientSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const [suggestions, setSuggestions] = useState<(Client & { confidence: number })[]>([]);
+    const [suggestions, setSuggestions] = useState<(Client & { matchScore: number })[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Mock AI Search simulation
+    // Match saved customers locally; this is ordinary search, not an AI feature.
     useEffect(() => {
         if (!value || value.length < 1) {
             setSuggestions([]);
@@ -40,7 +39,7 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
 
         setIsSearching(true);
         const timer = setTimeout(() => {
-            // Simulate AI fuzzy matching and scoring
+            // Rank exact, prefix and partial customer matches deterministically.
             const results = clients
                 .map(client => {
                     let score = 0;
@@ -54,13 +53,10 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                     if (client.email.toLowerCase().includes(lowerValue)) score += 40;
                     if (client.company?.toLowerCase().includes(lowerValue)) score += 30;
 
-                    // Random "AI" boost for demo purposes
-                    score += Math.floor(Math.random() * 10);
-
-                    return { ...client, confidence: Math.min(score, 99) };
+                    return { ...client, matchScore: score };
                 })
-                .filter(c => c.confidence > 25)
-                .sort((a, b) => b.confidence - a.confidence)
+                .filter(c => c.matchScore > 25)
+                .sort((a, b) => b.matchScore - a.matchScore)
                 .slice(0, 5);
 
             setSuggestions(results);
@@ -90,7 +86,7 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
         <div className={cn("relative z-20", className)} ref={containerRef}>
             <div className="relative">
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
-                    {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                 </div>
                 <Input
                     value={value}
@@ -117,13 +113,12 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                     >
                         {isSearching ? (
                             <div className="p-3 text-center text-xs text-zinc-400">
-                                <span className="animate-pulse">AI Matching...</span>
+                                <span className="animate-pulse">Searching customers…</span>
                             </div>
                         ) : suggestions.length > 0 ? (
                             <div className="py-0">
                                 <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase tracking-widest bg-zinc-900/70 flex justify-between items-center">
-                                    <span>AI Suggestions</span>
-                                    <Sparkles className="w-3 h-3" />
+                                    <span>Matching customers</span>
                                 </div>
                                 {suggestions.map((client) => (
                                     <div
@@ -139,12 +134,6 @@ export function AiClientSelector({ clients, onSelect, value, onChange, className
                                             </div>
                                         </div>
 
-                                        <Badge variant="outline" className={cn(
-                                            "ml-2 border-none h-5 text-[10px]",
-                                            client.confidence > 80 ? "bg-zinc-800 text-zinc-200" : "bg-amber-500/20 text-amber-400"
-                                        )}>
-                                            {client.confidence}%
-                                        </Badge>
                                     </div>
                                 ))}
                             </div>

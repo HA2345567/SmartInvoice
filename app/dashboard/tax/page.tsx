@@ -70,6 +70,8 @@ export default function TaxCenterPage() {
   const [gstSummary, setGstSummary] = useState<GstSummary[]>([]);
   const [monthlyTax, setMonthlyTax] = useState<MonthlyTax[]>([]);
   const [invoices, setInvoices] = useState<InvoiceTaxDetail[]>([]);
+  const [currency,setCurrency]=useState('');
+  const [currencies,setCurrencies]=useState<string[]>([]);
 
   const currentYear = new Date().getFullYear();
   const [datePreset, setDatePreset] = useState<'ytd' | '30d' | '90d' | 'all'>('ytd');
@@ -125,7 +127,7 @@ export default function TaxCenterPage() {
       }
 
       const response = await fetch(
-        `/api/tax/report?startDate=${startDate}&endDate=${endDate}`,
+        `/api/tax/report?startDate=${startDate}&endDate=${endDate}&currency=${currency}`,
         {
           headers,
           credentials: 'include',
@@ -134,6 +136,7 @@ export default function TaxCenterPage() {
 
       if (response.ok) {
         const data = await response.json();
+        setCurrency(data.currency);setCurrencies(data.currencies||[data.currency]);
         setSummary(data.summary);
         setGstSummary(data.gstSummary || []);
         setMonthlyTax(data.monthlyTax || []);
@@ -160,7 +163,7 @@ export default function TaxCenterPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [getEffectiveToken, startDate, endDate, toast]);
+  }, [getEffectiveToken, startDate, endDate, toast,currency]);
 
   useEffect(() => {
     fetchTaxReport();
@@ -169,9 +172,7 @@ export default function TaxCenterPage() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      currency: currency||'USD',
     }).format(amount || 0);
   };
 
@@ -185,8 +186,9 @@ export default function TaxCenterPage() {
     }
 
     try {
-      const headers = ['Invoice Number', 'Client Name', 'Invoice Date', 'Status', 'Subtotal', 'Tax Rate', 'Tax Amount', 'Total'];
+      const headers = ['Currency','Invoice Number', 'Client Name', 'Invoice Date', 'Status', 'Subtotal', 'Tax Rate', 'Tax Amount', 'Total'];
       const rows = invoices.map(inv => [
+        currency,
         `"${inv.invoiceNumber}"`,
         `"${inv.clientName.replace(/"/g, '""')}"`,
         `"${inv.date}"`,
@@ -246,7 +248,12 @@ export default function TaxCenterPage() {
             GST/VAT schedules, collected liabilities, taxable breakdowns, and audit trails
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-white">Currency
+            <select aria-label="Tax report currency" value={currency} onChange={event=>setCurrency(event.target.value)} className="h-10 rounded-lg border border-dashboard-border bg-dashboard-surface px-2">
+              {currencies.map(code=><option key={code} value={code}>{code}</option>)}
+            </select>
+          </label>
           <Button
             variant="outline"
             onClick={() => fetchTaxReport(true)}

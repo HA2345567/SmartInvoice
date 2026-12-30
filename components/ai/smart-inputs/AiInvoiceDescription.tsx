@@ -7,6 +7,7 @@ import { Sparkles, Wand2, RefreshCw, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import {AI_FEATURES_ENABLED} from '@/lib/product-availability';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -61,6 +62,8 @@ export function AiInvoiceDescription({ value, onChange, placeholder, className, 
             setIsEnhancing(false);
         }
     };
+
+    if(!AI_FEATURES_ENABLED)return <Textarea value={value} onChange={event=>onChange(event.target.value)} placeholder={placeholder} className={className}/>;
 
     return (
         <div className="relative group">

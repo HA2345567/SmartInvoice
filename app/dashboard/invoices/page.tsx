@@ -2,6 +2,7 @@
 import {TableDirectorySkeleton} from '@/components/ui/dashboard-skeletons';
 import RuneyPageOverview from '../components/RuneyPageOverview';
 import { documentMoney } from '@/lib/document-currency';
+import { AI_FEATURES_ENABLED } from '@/lib/product-availability';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -816,7 +817,7 @@ export default function InvoicesPage() {
                           )}
                         </span>
                       </div>
-                      {invoice.status !== 'paid' && invoice.status !== 'draft' && (
+                      {AI_FEATURES_ENABLED && invoice.status !== 'paid' && invoice.status !== 'draft' && (
                         <div className="flex items-center space-x-3 text-xs mt-2 bg-purple-950/25 border border-purple-500/10 px-2.5 py-1 rounded-md w-fit backdrop-blur-sm">
                           <span className="flex items-center text-purple-300">
                             <Sparkles className="w-3 h-3 mr-1.5 text-purple-400 animate-pulse" />
