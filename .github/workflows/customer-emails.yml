@@ -33,9 +33,9 @@ jobs:
               if [ "$attempt" -eq 2 ]; then timeout=30; fi
               # Do not follow redirects or print response bodies containing customer data.
               status=$(curl --silent --show-error --max-time "$timeout" \
-                --output /dev/null --write-out '%{http_code}' \
+              --output /dev/null --write-out '%{http_code}' \
               --header "Authorization: Bearer $CRON_SECRET" \
-                "https://smartinvoice.dev/api/cron/$route") || status=000
+              "https://smartinvoice.dev/api/cron/$route") || status=000
               echo "$route attempt $attempt returned HTTP $status"
               if [ "$status" = '200' ]; then break; fi
               if [ "$attempt" -eq 2 ] || { [ "$status" != '000' ] && [[ ! "$status" =~ ^5[0-9][0-9]$ ]]; }; then
