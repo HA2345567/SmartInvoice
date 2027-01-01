@@ -28,12 +28,21 @@ jobs:
           fi
           failed=0
           for route in trial-emails founder-feedback; do
-            # Do not follow redirects or print response bodies containing customer data.
-            status=$(curl --silent --show-error --max-time 90 \
-              --output /dev/null --write-out '%{http_code}' \
+            for attempt in 1 2; do
+              timeout=90
+              if [ "$attempt" -eq 2 ]; then timeout=30; fi
+              # Do not follow redirects or print response bodies containing customer data.
+              status=$(curl --silent --show-error --max-time "$timeout" \
+                --output /dev/null --write-out '%{http_code}' \
               --header "Authorization: Bearer $CRON_SECRET" \
-              "https://smartinvoice.dev/api/cron/$route") || status=000
-            echo "$route returned HTTP $status"
-            if [ "$status" != '200' ]; then failed=1; fi
+                "https://smartinvoice.dev/api/cron/$route") || status=000
+              echo "$route attempt $attempt returned HTTP $status"
+              if [ "$status" = '200' ]; then break; fi
+              if [ "$attempt" -eq 2 ] || { [ "$status" != '000' ] && [[ ! "$status" =~ ^5[0-9][0-9]$ ]]; }; then
+                failed=1
+                break
+              fi
+              sleep 10
+            done
           done
           exit "$failed"
